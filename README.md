@@ -6,11 +6,11 @@
 ### Turn your Samsung Tizen 5.5 TV into a Living Ambient Gallery, Primary Launcher & AI Family Butler
 
 <p>
-  <img src="https://img.shields.io/badge/version-2.2.1-facc15?style=for-the-badge" alt="Version 2.2.1" />
+  <img src="https://img.shields.io/badge/version-2.3.0-facc15?style=for-the-badge" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/Tizen-5.5%2B-1428A0?style=for-the-badge&logo=samsung" alt="Tizen 5.5+" />
   <img src="https://img.shields.io/badge/Node.js-v4.4.3%20Zero--Deps-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js v4.4.3 Zero-Deps" />
   <img src="https://img.shields.io/badge/Chromium-69%20Pure%20ES5-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Chromium 69 ES5" />
-  <img src="https://img.shields.io/badge/AI-Gemini%20%2B%20TTS%20%2B%20Tavily-8E75B2?style=for-the-badge" alt="Gemini AI + TTS + Tavily" />
+  <img src="https://img.shields.io/badge/AI-Gemini%20%2B%20Gemma%204%20%2B%20Free%20TTS-8E75B2?style=for-the-badge" alt="Gemini + Gemma 4 + Free TTS" />
   <img src="https://img.shields.io/badge/UI%20Language-Ti%E1%BA%BFng%20Vi%E1%BB%87t-da251d?style=for-the-badge" alt="Vietnamese UI" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" />
 </p>
@@ -21,7 +21,7 @@
 
 ---
 
-> **TL;DR:** Zero `npm` dependencies. Zero root required. One `.wgt` package (~76 KB) running natively on a 2020 Samsung TV (**Tizen 5.5 / Node.js v4.4.3 / Chromium 69**). Ambient photos on the surface, a smart Vietnamese AI butler with voice + storytelling underneath, a 2-button kid-friendly remote UX, a primary launcher watchdog, and a zero-install phone web remote over LAN.
+> **TL;DR:** Zero `npm` dependencies. Zero root required. One `.wgt` package (~80 KB) running natively on a 2020 Samsung TV (**Tizen 5.5 / Node.js v4.4.3 / Chromium 69**). Ambient photos on the surface, a smart Vietnamese AI butler with **7-model Free Tier fallback rotation + free unlimited Vietnamese TTS** underneath, a 2-button kid-friendly remote UX, a primary launcher watchdog, and a zero-install phone web remote over LAN.
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,8 @@ flowchart LR
   TV["📺 TV WebView\n(Chromium 69 ES5)"] -- "Poll 2.5s / API" --> Svc
   TV -- "Direct HTTPS\n(Fresh CAs, No CORS)" --> Feeds["🖼️ Bing / Open-Meteo\nPNJ Gold / VCB / RSS"]
   Svc -- "REST :8001\n(Watchdog)" --> Tizen["🖥️ Samsung Tizen OS\n(Apps & YouTube Timer)"]
-  Svc -- "Interactions API" --> Gemini["✨ Gemini AI + TTS\n(MD5 WAV Cache)"]
+  Svc -- "7-Model Cascade\n+ Cooldowns" --> Gemini["✨ Gemini / Gemma 4\n+ 2× Gemini TTS"]
+  Svc -- "Fallback MP3\n(MD5 Cache)" --> GTTS["🔊 Free Unlimited TTS\n(vi-VN)"]
   Svc -- "Bundled CA Roots" --> Tavily["🌐 Tavily Search\n(12h Cache + Daily Cap)"]
 ```
 
@@ -38,7 +39,7 @@ flowchart LR
 ## 🇻🇳 Tiếng Việt
 
 ### Tại sao dự án này ra đời?
-Smart TV phòng khách thường ồn ào, đầy quảng cáo và thụ động. **Trạm Gia Đình** lật ngược trải nghiệm đó: bình thường chỉ là **khung tranh phong cảnh Bing hoặc ảnh gia đình**, gọn gàng góc dưới với đồng hồ, thời tiết, Âm lịch Việt Nam và giá vàng/tỷ giá. Ẩn phía sau nút **OK** là một **trợ lý AI quản gia** biết nhắc lịch đi học, nhắc học bài 20 phút, dự báo cách mặc đồ ngày mai, kể chuyện dài nhiều phần cho bé, và tra cứu tin mới — tất cả gói gọn trong **1 ứng dụng duy nhất** không cần root TV.
+Smart TV phòng khách thường ồn ào, đầy quảng cáo và thụ động. **Trạm Gia Đình** lật ngược trải nghiệm đó: bình thường chỉ là **khung tranh phong cảnh Bing hoặc ảnh gia đình**, gọn gàng góc dưới với đồng hồ, thời tiết, Âm lịch Việt Nam và giá vàng/tỷ giá. Ẩn phía sau nút **OK** là một **trợ lý AI quản gia** biết nhắc lịch đi học, nhắc học bài 20 phút, dự báo cách mặc đồ ngày mai, kể chuyện dài nhiều phần cho bé, và tra cứu tin mới — tất cả gói gọn trong **1 ứng dụng duy nhất** không cần root TV và **vẫn chạy trơn tru ngay cả khi hết quota Free Tier**.
 
 ### Tính năng nổi bật
 
@@ -59,10 +60,15 @@ Smart TV phòng khách thường ồn ào, đầy quảng cáo và thụ động
   - **Tự động quay về khung tranh** (hoặc màn ngủ đêm Eco) sau **3 phút** không thao tác sau khi đọc xong.
   - Kể chuyện dài 7–10 câu có trí nhớ nối tiếp nhiều phần (`activeStory`), tự cuộn chữ mượt khi đọc.
 
-- **AI tiết kiệm định mức & chống lỗi âm thanh**
-  - Gọi **Gemini Interactions API** (`gemini-3.5-flash-lite` mặc định tiết kiệm, tùy chọn `gemini-3.8-flash`, `gemini-helium`).
-  - Đọc giọng tự nhiên bằng **Gemini 3.8 Flash-Lite TTS** (`gemini-3.8-flash-lite-tts`), tự **cache `.wav` theo MD5** (0 token cho câu nhắc lặp lại), tự **sửa header RIFF/data WAV**, tự thử lại bản không kèm `speech_metadata` nếu lỗi, và có fallback `AVPlay` kèm watchdog `2.5s`.
-  - Tích hợp **Tavily Web Search** kèm bộ chứng chỉ gốc nhúng sẵn (`service/ca_roots.js`) để chạy trên Node `v4.4.3`, cache **12 giờ** + **trần quota mỗi ngày** cho Gemini / TTS / Tavily.
+- **Quay vòng model thông minh 3 tầng (Free-Tier-First, không gián đoạn)**
+  - **Suy nghĩ (7 model Free Tier):** tự động trượt xuống model nhẹ hơn khi gặp HTTP `429`/quota/`503`:
+    `gemini-helium` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemma-4-31b-it` → `gemma-4-26b-a4b-it` (tự động retry Gemma 4 ở chế độ JSON thuần + lọc thought channel), cuối cùng mới về câu trả lời offline.
+  - **Giọng nói (2 model Gemini TTS + giọng miễn phí không giới hạn):**
+    1. Xoay vòng giữa `gemini-3.8-flash-lite-tts` và `gemini-3.8-flash-tts` (2 hạn mức ngày Free Tier độc lập), cache `.wav` theo MD5 + sửa header RIFF/data + retry không kèm `speech_metadata`.
+    2. Khi cả 2 model Gemini TTS hết hạn mức / tạm nghỉ (hoặc chưa nhập key): tự chuyển sang **giọng đọc tiếng Việt miễn phí (`gtts_free`)**, cắt câu `<= 170` ký tự, nối MP3 sạch ID3, cache `.mp3` và phục vụ HTTP `206 Range`.
+    3. Nếu mất mạng hoàn toàn: thử fallback `window.speechSynthesis` (`vi-VN`) trên TV trước khi hiện phụ đề tĩnh.
+  - **Cooldown thông minh:** tự đọc thời gian chờ từ lỗi Google (vd: `retry in 8h29m40s`) để bỏ qua tức thì model hết limit, tự reset khi đổi API Key mới hoặc bấm nút **Đặt lại xoay vòng** trên điện thoại.
+  - **Tavily Web Search** kèm bộ chứng chỉ gốc nhúng sẵn (`service/ca_roots.js`) cho Node `v4.4.3`, cache **12 giờ** + **trần quota mỗi ngày**.
 
 - **Launcher chính & Quản lý thời gian xem YouTube**
   - Ngăn kéo ứng dụng ẩn sau nút `▼`: danh sách app TV, video YouTube chọn lọc theo kênh RSS (không cần YouTube API Key), nguồn vào TV/AV/HDMI và cài đặt nhanh.
@@ -74,7 +80,7 @@ Smart TV phòng khách thường ồn ào, đầy quảng cáo và thụ động
     1. **Trợ lý & Loa TV:** Dùng micro trên bàn phím điện thoại để hỏi AI, đọc nguyên văn qua loa TV, xem hội thoại gần đây.
     2. **Lịch & Bé Lavi:** Thêm / **Sửa trực tiếp** / **Bật-Tắt nhanh** / Xóa lịch nhắc (tự lưu ngay), ngày giỗ Âm-Dương, giới hạn YouTube.
     3. **Tranh & TV:** Tải nhiều ảnh gia đình cùng lúc, chọn chế độ ảnh nền, giờ ngủ đêm Eco, tọa độ thời tiết, bật/tắt Launcher chính.
-    4. **AI & Quota:** Nhập API key (được che khi hiển thị), đặt trần quota/ngày, đổi 3 nhân vật tức thì, nút **🔊 Thử giọng trên TV**, **Kiểm tra kết nối (Gemini | TTS | Tavily)**, **bảng Chẩn đoán giọng nói & TV**, sao lưu/khôi phục JSON.
+    4. **AI & Quota:** Nhập API key, chọn model suy nghĩ & **model TTS**, công tắc **tự quay vòng model & giọng miễn phí**, đổi 3 nhân vật tức thì, **🔊 Thử giọng trên TV**, **Kiểm tra kết nối (Gemini | TTS | Tavily)**, **bảng Chẩn đoán giọng nói, Cooldown & TV** kèm nút **Đặt lại xoay vòng**, sao lưu/khôi phục JSON.
 
 ### Thử thách kỹ thuật trên Tizen 5.5
 Đã kiểm thử thực tế trên **Samsung Smart TV `UA43TU8500KXXV` (43", Tizen 5.5)**:
@@ -87,23 +93,23 @@ Smart TV phòng khách thường ồn ào, đầy quảng cáo và thụ động
 
 ```text
 ├── build.py                  # Sinh ca_roots.js, icon.png, kiểm tra ES5/Node4.4/CSS & đóng gói .wgt
-├── test_v2.js                # Bộ kiểm thử tự động 20 khẳng định (WAV, Range 206, di trú, API, Tavily TLS)
+├── test_v2.js                # Bộ kiểm thử tự động (quay vòng model, cooldown, gtts_free MP3, Range 206, TLS)
 └── app/
     ├── config.xml            # Khai báo Tizen 5.5 & service on-boot (package FmHubV2001)
     ├── version.json          # Thông tin phiên bản & changelog
     ├── index.html            # Giao diện TV 1920x1080 (Ambient, Butler, Drawer, QR, Eco)
     ├── css/style.css         # CSS tương thích Chromium 69
     ├── js/
-    │   ├── app.js            # Điều phối TV, One Remote, chuông WAV tuần tự, auto-return 3p
+    │   ├── app.js            # Điều phối TV, One Remote, chuông WAV tuần tự, auto-return 3p, speechSynthesis fallback
     │   ├── rabbit.js         # Renderer SVG 3 nhân vật × 6 biểu cảm
     │   ├── feeds.js          # Bing, Open-Meteo, PNJ Gold, VCB USD XML, VnExpress & YouTube RSS
     │   ├── lunar.js          # Chuyển đổi Dương ↔ Âm lịch Việt Nam ngoại tuyến
     │   ├── qr.js             # Sinh mã QR ngoại tuyến lên canvas
     │   └── apps_catalog.js   # Danh mục app TV Việt Nam (kế thừa từ Nhà Mình, MIT)
     └── service/
-        ├── service.js        # HTTP server cổng 8855, lịch nhắc, tạo chuông WAV, API TV/ĐT
-        ├── store.js          # Lưu trữ bền vững, di trú tính cách, cache WAV/Tavily, backup JSON
-        ├── ai.js             # Gemini Interactions API + TTS + sửa header WAV + Tavily
+        ├── service.js        # HTTP server cổng 8855, lịch nhắc, tạo chuông WAV, phát WAV/MP3 Range 206
+        ├── store.js          # Lưu trữ bền vững, di trú tính cách, cache WAV/MP3/Tavily, backup JSON
+        ├── ai.js             # 7-model Brain cascade, 2-model TTS, cooldown tracker, gtts_free & Tavily
         ├── watcher.js        # Watchdog Launcher chính (kế thừa & mở rộng từ Nhà Mình, MIT)
         ├── setup.html        # Giao diện web điều khiển từ điện thoại (4 tab)
         └── ca_roots.js       # Chứng chỉ gốc TLS tự sinh bởi build.py cho Node.js v4.4.3
@@ -114,14 +120,14 @@ Smart TV phòng khách thường ồn ào, đầy quảng cáo và thụ động
 ```bash
 # 1. Yêu cầu: Python 3 + Node.js (không cần npm install)
 python3 build.py
-# -> Kiểm tra ES5/Node 4.4.3/CSS và xuất file dist/TramGiaDinh_v2.2.1.wgt
+# -> Kiểm tra ES5/Node 4.4.3/CSS và xuất file dist/TramGiaDinh_v2.3.0.wgt
 
-# 2. Chạy kiểm thử tự động (20 checks)
+# 2. Chạy kiểm thử tự động
 node test_v2.js
 ```
 
 **Cài đặt lên Samsung TV (không cần root):**
-1. Tải file `TramGiaDinh_v2.2.1.wgt` từ mục **[Releases](../../releases/latest)** (hoặc tự build bằng `build.py`).
+1. Tải file `TramGiaDinh_v2.3.0.wgt` từ mục **[Releases](../../releases/latest)** (hoặc tự build bằng `build.py`).
 2. Bật Developer Mode trên TV và sideload `.wgt` qua **Apps2Samsung** (tự ký Partner cert để chạy `on-boot="true"`).
 3. Nếu **cập nhật đè** từ bản trước: giữ tùy chọn ***"Install under a new package id"*** ở trạng thái **TẮT** để giữ nguyên API key, lịch nhắc và toàn bộ ảnh gia đình.
 4. Trên TV bấm **`▲`** để quét mã QR, nhập PIN 6 số, vào Tab **AI & Quota** nhập Gemini API Key (và Tavily API Key nếu muốn tra cứu web).
@@ -148,10 +154,10 @@ Dự án này vô cùng trân trọng và biết ơn tác giả **Nguyễn Trọ
 
 ## 🇬🇧 English
 
-> **Language note:** The TV/phone interface, AI prompts, and text-to-speech personas currently ship in **Vietnamese (`vi-VN`)**. However, the Tizen 5.5 architecture, zero-dependency Node.js `v4.4.3` service, Chromium 69 UI patterns, Gemini Interactions API + TTS pipeline, and Python build script are cleanly decoupled and straightforward to fork and localize into any language.
+> **Language note:** The TV/phone interface, AI prompts, and text-to-speech personas currently ship in **Vietnamese (`vi-VN`)**. However, the Tizen 5.5 architecture, zero-dependency Node.js `v4.4.3` service, Chromium 69 UI patterns, Free-Tier model rotation engine, and Python build script are cleanly decoupled and straightforward to fork and localize into any language.
 
 ### Why I Built This
-Living-room Smart TVs are usually noisy, ad-heavy, and passive. **Trạm Gia Đình *(Family Hub)*** turns a 2020 **Samsung Smart TV (Tizen 5.5)** into a calm **living ambient gallery** (daily Bing wallpapers + family photos) with a minimal bottom HUD (clock, weather, Vietnamese Lunar Calendar, SJC Gold & USD rates, upcoming reminders/news). Press **OK** on the Samsung One Remote and an **animated AI Family Butler** steps out to remind kids when it's study time, tell multi-part bedtime stories, answer questions with web search, and read replies aloud — all inside **one self-contained `.wgt` app**, zero root required.
+Living-room Smart TVs are usually noisy, ad-heavy, and passive. **Trạm Gia Đình *(Family Hub)*** turns a 2020 **Samsung Smart TV (Tizen 5.5)** into a calm **living ambient gallery** (daily Bing wallpapers + family photos) with a minimal bottom HUD (clock, weather, Vietnamese Lunar Calendar, SJC Gold & USD rates, upcoming reminders/news). Press **OK** on the Samsung One Remote and an **animated AI Family Butler** steps out to remind kids when it's study time, tell multi-part bedtime stories, answer questions with web search, and read replies aloud — all inside **one self-contained `.wgt` app**, zero root required, and **resilient to Free Tier rate limits**.
 
 ### Key Highlights
 
@@ -172,10 +178,15 @@ Living-room Smart TVs are usually noisy, ad-heavy, and passive. **Trạm Gia Đ�
   - **Auto-returns to Ambient (or Eco)** after **3 minutes** of inactivity once speech ends.
   - Multi-part storytelling (7–10 sentences per turn with `activeStory` continuity) and auto-scrolling captions.
 
-- **Cost-Guarded Gemini AI, TTS & Tavily Search**
-  - Powered by the **Gemini Interactions API** (`gemini-3.5-flash-lite` default, optional `gemini-3.8-flash` / `gemini-helium`).
-  - Synthesizes speech via **Gemini 3.8 Flash-Lite TTS** (`gemini-3.8-flash-lite-tts`) with **MD5 WAV caching** (0 tokens for repeated reminders), **RIFF/data header auto-repair**, automatic retry without `speech_metadata`, and a single-guarded `AVPlay` fallback with a `2.5s` stall watchdog.
-  - Optional **Tavily Web Search** with bundled modern root CAs (`service/ca_roots.js`) for Node `v4.4.3`, **12h query cache**, and configurable **daily quota caps** for Gemini / TTS / Tavily.
+- **3-Layer Free-Tier-First Model Rotation & Unlimited Voice Fallback**
+  - **7-Model Brain Cascade:** automatically rotates down when hitting HTTP `429`/quota/`503`:
+    `gemini-helium` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemma-4-31b-it` → `gemma-4-26b-a4b-it` (with automatic plain-JSON retry & thought-channel stripping for Gemma 4), plus offline scripted replies if completely unreachable.
+  - **Voice Rotation + Free Unlimited Fallback:**
+    1. Rotates between `gemini-3.8-flash-lite-tts` and `gemini-3.8-flash-tts` (separate Free Tier daily RPD buckets) with MD5 WAV caching, RIFF/data header auto-repair, and plain-input retry fallback.
+    2. When Gemini TTS limits are exhausted (or no key is configured), seamlessly falls back to **free unlimited Vietnamese TTS (`gtts_free`)**, chunked at `<= 170` chars, ID3-stripped, concatenated & cached as `.mp3`, and served with HTTP `206 Range`.
+    3. Final TV-side `window.speechSynthesis` (`vi-VN`) fallback when fully offline.
+  - **Smart Cooldown Tracker:** parses Google's `retry in XhYmZs` error messages to skip exhausted models instantly, auto-resets when updating the API key or via the phone's **Reset Rotation** button.
+  - Optional **Tavily Web Search** with bundled modern root CAs (`service/ca_roots.js`) for Node `v4.4.3`, **12h query cache**, and configurable **daily quota caps**.
 
 - **Primary Launcher Watchdog & Kid YouTube Timer**
   - Hidden launcher drawer (`▼`): TV apps, curated YouTube videos via RSS (no YouTube API key required), TV/AV/HDMI input switching, and quick controls.
@@ -183,7 +194,7 @@ Living-room Smart TVs are usually noisy, ad-heavy, and passive. **Trạm Gia Đ�
 
 - **Zero-Install Phone Companion Web App**
   - Press **`▲`** on TV for an **offline QR code** (`js/qr.js`) and a random **6-digit session PIN**.
-  - Open `http://<TV-IP>:8855` on any phone on the same Wi-Fi to use the phone keyboard mic as voice input, manage schedules (full add/edit/toggle/delete), upload photos in batches, switch characters live, trigger **Test Voice on TV**, inspect live **TV audio & AI diagnostics**, check API connectivity (`Gemini | TTS | Tavily`), and export/import JSON backups.
+  - Open `http://<TV-IP>:8855` on any phone on the same Wi-Fi to use the phone keyboard mic as voice input, manage schedules (full add/edit/toggle/delete), upload photos in batches, switch characters live, pick Brain & TTS models, toggle auto-fallback, trigger **Test Voice on TV**, inspect live **TV audio, cooldown & AI diagnostics**, reset cooldowns, check API connectivity (`Gemini | TTS | Tavily`), and export/import JSON backups.
 
 ### Real-Hardware Tizen 5.5 Engineering
 Tested directly on a **Samsung `UA43TU8500KXXV` (43", Tizen 5.5)**:
@@ -196,11 +207,11 @@ Tested directly on a **Samsung `UA43TU8500KXXV` (43", Tizen 5.5)**:
 
 ```bash
 # Requires only Python 3 and Node.js (zero npm install)
-python3 build.py     # Generates ca_roots.js & icon.png, runs ES5/Node4.4/CSS checks, builds dist/TramGiaDinh_v2.2.1.wgt
-node test_v2.js      # Runs 20 automated checks (WAV chime, Range 206, RIFF repair, migrations, APIs, Tavily TLS)
+python3 build.py     # Generates ca_roots.js & icon.png, runs ES5/Node4.4/CSS checks, builds dist/TramGiaDinh_v2.3.0.wgt
+node test_v2.js      # Automated suite: rotation, cooldowns, gtts_free MP3, Range 206, migrations, Tavily TLS
 ```
 
-Sideload `dist/TramGiaDinh_v2.2.1.wgt` (or download from **[Releases](../../releases/latest)**) using **Apps2Samsung** in Developer Mode (Partner cert enables `on-boot="true"`). When upgrading in place, keep ***"Install under a new package id"*** **OFF** so API keys, schedules, and uploaded photos remain intact.
+Sideload `dist/TramGiaDinh_v2.3.0.wgt` (or download from **[Releases](../../releases/latest)**) using **Apps2Samsung** in Developer Mode (Partner cert enables `on-boot="true"`). When upgrading in place, keep ***"Install under a new package id"*** **OFF** so API keys, schedules, and uploaded photos remain intact.
 
 ### Authors, Attribution & Legal Responsibility
 

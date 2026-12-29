@@ -13,7 +13,7 @@ import zlib
 ROOT = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.join(ROOT, "app")
 DIST_DIR = os.path.join(ROOT, "dist")
-WGT_NAME = "TramGiaDinh_v2.2.1.wgt"
+WGT_NAME = "TramGiaDinh_v2.3.0.wgt"
 WGT_PATH = os.path.join(DIST_DIR, WGT_NAME)
 
 CA_FILES = [

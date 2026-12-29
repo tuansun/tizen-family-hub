@@ -330,10 +330,27 @@
         } else {
           reportAudioStatus(false, 'tts', 'Không có URL âm thanh');
         }
-        setSpeaking(true);
-        setTimeout(function () {
-          if (seq === audioSeq) setSpeaking(false);
-        }, 3000);
+        var usedWebSpeech = false;
+        try {
+          if (lastSpeech && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
+            window.speechSynthesis.cancel();
+            var u = new window.SpeechSynthesisUtterance(lastSpeech);
+            u.lang = 'vi-VN';
+            u.onstart = function () { if (seq === audioSeq) setSpeaking(true); };
+            u.onend = function () { if (seq === audioSeq) setSpeaking(false); };
+            u.onerror = function () { if (seq === audioSeq) setSpeaking(false); };
+            window.speechSynthesis.speak(u);
+            usedWebSpeech = true;
+            setSpeaking(true);
+            setTimeout(function () { if (seq === audioSeq && speakingNow) setSpeaking(false); }, 15000);
+          }
+        } catch (eWs) {}
+        if (!usedWebSpeech) {
+          setSpeaking(true);
+          setTimeout(function () {
+            if (seq === audioSeq) setSpeaking(false);
+          }, 3000);
+        }
         return;
       }
       lastAudioUrl = audioUrl;
@@ -741,6 +758,8 @@
       var meta = '';
       if (r.story_title) meta = 'Truyện: ' + r.story_title;
       else if (r.searched) meta = 'Đã tra cứu: ' + r.searched + (r.searchCached ? ' (cache)' : '');
+      else if (res.ttsEngine === 'gtts_free') meta = 'Giọng dự phòng miễn phí (hết hạn mức Gemini TTS)';
+      else if (res.ttsFallback && res.ttsEngine) meta = 'Giọng dự phòng (' + res.ttsEngine + ')';
       else if (res.cachedAudio) meta = 'Giọng đọc từ cache (0 token)';
       openButler(r.mood, r.speech, res.audioUrl, { left: r.left, right: r.right }, cMeta.fullName, meta, res.ttsError || '');
       if (r.action === 'timer_5') startTimer(5);
@@ -991,7 +1010,13 @@
       var ev = events[i];
       if (ev.type === 'butler_speak') {
         if (ev.timerMin > 0) startTimer(ev.timerMin);
-        var meta = ev.storyTitle ? ('Truyện: ' + ev.storyTitle) : (ev.cachedAudio ? 'Giọng đọc cache (0 token)' : (ev.searched ? 'Đã tra cứu: ' + ev.searched : ''));
+        var meta = ev.storyTitle
+          ? ('Truyện: ' + ev.storyTitle)
+          : (ev.ttsEngine === 'gtts_free'
+            ? 'Giọng dự phòng miễn phí (hết hạn mức Gemini TTS)'
+            : (ev.ttsFallback && ev.ttsEngine
+              ? ('Giọng dự phòng (' + ev.ttsEngine + ')')
+              : (ev.cachedAudio ? 'Giọng đọc cache (0 token)' : (ev.searched ? 'Đã tra cứu: ' + ev.searched : ''))));
         openButler(ev.mood, ev.speech, ev.audioUrl, { left: ev.left, right: ev.right }, ev.title, meta, ev.ttsError || '');
       } else if (ev.type === 'start_timer') {
         startTimer(ev.minutes || 20);

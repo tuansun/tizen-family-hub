@@ -147,15 +147,280 @@ function httpsPostJson(hostname, reqPath, headersMap, payloadObj, extraCa, timeo
   }
 }
 
+var BRAIN_FALLBACK_ORDER = [
+  'gemini-helium',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemma-4-31b-it',
+  'gemma-4-26b-a4b-it'
+];
+var TTS_FALLBACK_ORDER = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts'
+];
+var GTTS_HOST = 'translate.google.com';
+var modelCooldowns = {};
+
 var diagnostics = {
   lastBrain: '',
   lastTts: ''
 };
 
+function parseRetryMs(errMsg, isDaily) {
+  var s = String(errMsg || '');
+  var m = /retry\s+in\s+(?:(\d+)h)?(?:(\d+)m)?(\d+(?:\.\d+)?)?s/i.exec(s);
+  var ms = 0;
+  if (m && (m[1] || m[2] || m[3])) {
+    ms += (parseInt(m[1] || '0', 10) * 3600000);
+    ms += (parseInt(m[2] || '0', 10) * 60000);
+    ms += Math.round(parseFloat(m[3] || '0') * 1000);
+  }
+  var dailyHint = !!isDaily || /per\s+day|daily|rpd/i.test(s) || ms >= 30 * 60 * 1000;
+  if (dailyHint) {
+    if (!ms || ms < 60000) ms = 6 * 3600 * 1000;
+    if (ms > 12 * 3600 * 1000) ms = 12 * 3600 * 1000;
+    return ms;
+  }
+  if (!ms || ms < 5000) ms = 65000;
+  if (ms > 30 * 60 * 1000) ms = 30 * 60 * 1000;
+  return ms;
+}
+
+function isRateLimitOrTransient(code, errMsg) {
+  if (code === 429 || code === 500 || code === 502 || code === 503 || code === 504) return true;
+  return /rate\s*limit|quota|resource_exhausted|overloaded|too\s+many\s+requests/i.test(String(errMsg || ''));
+}
+
+function isAuthError(code, errMsg) {
+  if (code === 401 || code === 403) return true;
+  return /api\s*key\s*not\s*valid|invalid\s*api\s*key|permission\s*denied/i.test(String(errMsg || ''));
+}
+
+function markCooldown(model, code, errMsg) {
+  if (!model) return 0;
+  var dur = parseRetryMs(errMsg, /per\s+day|daily|rpd/i.test(String(errMsg || '')));
+  modelCooldowns[model] = Date.now() + dur;
+  return dur;
+}
+
+function isCooledDown(model) {
+  var until = modelCooldowns[model] || 0;
+  if (!until) return false;
+  if (Date.now() >= until) {
+    delete modelCooldowns[model];
+    return false;
+  }
+  return true;
+}
+
+function formatRemaining(ms) {
+  var sec = Math.max(0, Math.round(ms / 1000));
+  if (sec >= 3600) {
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    return h + 'g' + (m > 0 ? m + 'p' : '');
+  }
+  if (sec >= 60) {
+    var mm = Math.floor(sec / 60);
+    var ss = sec % 60;
+    return mm + 'p' + (ss > 0 ? ss + 's' : '');
+  }
+  return sec + 's';
+}
+
+function getActiveCooldowns() {
+  var out = {};
+  var now = Date.now();
+  var keys = Object.keys(modelCooldowns);
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (modelCooldowns[k] > now) {
+      out[k] = formatRemaining(modelCooldowns[k] - now);
+    } else {
+      delete modelCooldowns[k];
+    }
+  }
+  return out;
+}
+
+function resetCooldowns() {
+  modelCooldowns = {};
+}
+
+function buildFallbackOrder(primary, pool) {
+  var p = primary || (pool && pool[0]) || '';
+  var out = [];
+  if (p) out.push(p);
+  if (!pool || !pool.length) return out;
+  var idx = pool.indexOf(p);
+  var i;
+  if (idx >= 0) {
+    for (i = idx + 1; i < pool.length; i++) {
+      if (out.indexOf(pool[i]) === -1) out.push(pool[i]);
+    }
+    for (i = idx - 1; i >= 0; i--) {
+      if (out.indexOf(pool[i]) === -1) out.push(pool[i]);
+    }
+  } else {
+    for (i = 0; i < pool.length; i++) {
+      if (out.indexOf(pool[i]) === -1) out.push(pool[i]);
+    }
+  }
+  return out;
+}
+
+function extractJsonFromText(txt) {
+  var s = String(txt || '');
+  s = s.replace(/<\|channel>thought[\s\S]*?<channel\|>/gi, '');
+  s = s.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+  var start = s.indexOf('{');
+  var end = s.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    s = s.slice(start, end + 1);
+  }
+  return s;
+}
+
+function splitTextForGtts(text, maxLen) {
+  var lim = maxLen || 170;
+  var clean = cleanTextForSpeech(text);
+  if (!clean) return [];
+  var out = [];
+  var rest = clean;
+  while (rest.length > 0 && out.length < 12) {
+    if (rest.length <= lim) {
+      out.push(rest);
+      break;
+    }
+    var slice = rest.slice(0, lim);
+    var cut = -1;
+    var pIdx;
+    var punct = ['. ', '! ', '? ', '… ', '; '];
+    for (pIdx = 0; pIdx < punct.length; pIdx++) {
+      var pos = slice.lastIndexOf(punct[pIdx]);
+      if (pos > cut && pos >= 40) cut = pos + 1;
+    }
+    if (cut < 0) {
+      var cPos = slice.lastIndexOf(', ');
+      if (cPos >= 40) cut = cPos + 1;
+    }
+    if (cut < 0) {
+      var sPos = slice.lastIndexOf(' ');
+      if (sPos >= 20) cut = sPos;
+    }
+    if (cut < 0) cut = lim;
+    var part = rest.slice(0, cut).trim();
+    if (part) out.push(part);
+    rest = rest.slice(cut).trim();
+  }
+  return out;
+}
+
+function stripLeadingId3(buf) {
+  if (!buf || buf.length < 10) return buf;
+  if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
+    var tagSize = ((buf[6] & 0x7f) << 21) | ((buf[7] & 0x7f) << 14) | ((buf[8] & 0x7f) << 7) | (buf[9] & 0x7f);
+    var skip = 10 + tagSize;
+    if (skip > 0 && skip < buf.length) {
+      return buf.slice(skip);
+    }
+  }
+  return buf;
+}
+
+function httpsGetBuffer(hostname, reqPath, headersMap, extraCa, timeoutMs, cb) {
+  var done = false;
+  function finish(err, code, buf) {
+    if (!done) {
+      done = true;
+      cb(err, code, buf);
+    }
+  }
+  var opts = {
+    hostname: hostname,
+    port: 443,
+    path: reqPath,
+    method: 'GET',
+    headers: headersMap || {}
+  };
+  if (extraCa && extraCa.length) opts.ca = extraCa;
+  var req;
+  var timer = setTimeout(function () {
+    if (req) {
+      try { req.abort(); } catch (e) {}
+    }
+    finish(new Error('HTTP GET timeout'), 0, null);
+  }, timeoutMs || 12000);
+  try {
+    req = https.request(opts, function (res) {
+      var chunks = [];
+      res.on('data', function (c) { chunks.push(c); });
+      res.on('end', function () {
+        clearTimeout(timer);
+        var buf = Buffer.concat(chunks);
+        if (res.statusCode >= 400) {
+          return finish(new Error('HTTP ' + res.statusCode), res.statusCode, buf);
+        }
+        finish(null, res.statusCode, buf);
+      });
+    });
+    req.on('error', function (err) {
+      clearTimeout(timer);
+      finish(err, 0, null);
+    });
+    req.end();
+  } catch (e) {
+    clearTimeout(timer);
+    finish(e, 0, null);
+  }
+}
+
+function synthesizeFreeGtts(cleanText, cb) {
+  var chunks = splitTextForGtts(cleanText, 170);
+  if (!chunks.length) return cb(new Error('Nội dung rỗng'), null);
+  var cas = (caRoots && caRoots.EXTRA_CAS && caRoots.EXTRA_CAS.length) ? caRoots.EXTRA_CAS : null;
+  var buffers = [];
+  var idx = 0;
+
+  function fetchOne(textPart, tryExtraCa, doneOne) {
+    var reqPath = '/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=' + encodeURIComponent(textPart);
+    var hdrs = { 'User-Agent': 'Mozilla/5.0' };
+    httpsGetBuffer(GTTS_HOST, reqPath, hdrs, tryExtraCa ? cas : null, 12000, function (err, code, buf) {
+      if (err && !tryExtraCa && cas && String(err.message || '').indexOf('CERT') !== -1) {
+        return fetchOne(textPart, true, doneOne);
+      }
+      if (err) return doneOne(err, null);
+      if (!buf || buf.length < 200) return doneOne(new Error('gtts_free trả file quá nhỏ'), null);
+      doneOne(null, buf);
+    });
+  }
+
+  function next() {
+    if (idx >= chunks.length) {
+      var merged = Buffer.concat(buffers);
+      if (!merged || merged.length < 200) return cb(new Error('gtts_free MP3 rỗng'), null);
+      return cb(null, merged);
+    }
+    var part = chunks[idx];
+    var isFirst = (idx === 0);
+    idx++;
+    fetchOne(part, false, function (err, buf) {
+      if (err) return cb(err, null);
+      buffers.push(isFirst ? buf : stripLeadingId3(buf));
+      if (idx < chunks.length) setTimeout(next, 80);
+      else next();
+    });
+  }
+  next();
+}
+
 function getDiagnostics() {
   return {
     lastBrain: diagnostics.lastBrain,
-    lastTts: diagnostics.lastTts
+    lastTts: diagnostics.lastTts,
+    cooldowns: getActiveCooldowns()
   };
 }
 
@@ -517,7 +782,8 @@ function sanitizeButlerJson(obj, fallback, charMeta) {
     need_search: !!(obj && obj.need_search),
     search_query: (obj && obj.search_query) ? String(obj.search_query).trim() : '',
     left: sanitizeChoice(obj && obj.left, fbL.icon, fbL.label),
-    right: sanitizeChoice(obj && obj.right, fbR.icon, fbR.label)
+    right: sanitizeChoice(obj && obj.right, fbR.icon, fbR.label),
+    _modelUsed: (obj && obj._modelUsed) ? String(obj._modelUsed) : ((fallback && fallback._modelUsed) ? String(fallback._modelUsed) : '')
   };
 }
 
@@ -576,43 +842,91 @@ function callGeminiBrain(promptText, settings, opts, charMeta, cb) {
     'Chỉ đặt need_search=true khi câu hỏi thực sự cần thông tin mới trên mạng mà ngữ cảnh chưa có.';
 
   var maxTok = (isStory || isBriefing) ? 1800 : 1000;
-  var modelName = settings.geminiModel || 'gemini-3.5-flash-lite';
-  var payload = {
-    model: modelName,
-    store: false,
-    system_instruction: sys,
-    input: promptText,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: BUTLER_SCHEMA
-    },
-    generation_config: {
-      max_output_tokens: maxTok
-    }
-  };
+  var primary = settings.geminiModel || 'gemini-3.5-flash-lite';
+  var ordered = (settings.autoFallbackModels === false) ? [primary] : buildFallbackOrder(primary, BRAIN_FALLBACK_ORDER);
+  var candidates = [];
+  for (var ci = 0; ci < ordered.length; ci++) {
+    if (!isCooledDown(ordered[ci])) candidates.push(ordered[ci]);
+  }
+  if (!candidates.length) {
+    diagnostics.lastBrain = 'Tất cả model suy nghĩ đang tạm nghỉ (cooldown)';
+    return cb(new Error('all_models_cooldown'), null);
+  }
 
-  httpsPostJson(GEMINI_HOST, GEMINI_PATH, { 'x-goog-api-key': apiKey }, payload, null, 30000, function (err, code, json) {
-    if (err) {
-      diagnostics.lastBrain = 'Lỗi (' + modelName + '): ' + err.message;
-      return cb(err, null);
+  var idx = 0;
+  var lastErr = null;
+  var triedGemmaPlain = {};
+
+  function tryModel(modelName, usePlainJson) {
+    var sysUse = usePlainJson
+      ? (sys + ' CHỈ TRẢ VỀ 1 JSON object hợp lệ với đủ các khóa: mood, speech, style, story_title, story_summary, action, need_search, search_query, left:{icon,label}, right:{icon,label}. Không viết giải thích ngoài JSON.')
+      : sys;
+    var payload = {
+      model: modelName,
+      store: false,
+      system_instruction: sysUse,
+      input: promptText,
+      generation_config: {
+        max_output_tokens: maxTok
+      }
+    };
+    if (!usePlainJson) {
+      payload.response_format = {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: BUTLER_SCHEMA
+      };
     }
-    store.addQuota('gemini');
-    var txt = extractInteractionText(json);
-    if (!txt) {
-      diagnostics.lastBrain = 'Lỗi (' + modelName + '): phản hồi rỗng';
-      return cb(new Error('empty_response'), null);
-    }
-    var cleaned = txt.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
-    try {
-      var parsed = JSON.parse(cleaned);
-      diagnostics.lastBrain = 'OK (' + modelName + ', ' + charMeta.shortName + ')';
-      cb(null, parsed);
-    } catch (pe) {
-      diagnostics.lastBrain = 'Lỗi JSON (' + modelName + '): ' + pe.message;
-      cb(new Error('JSON parse: ' + pe.message), null);
-    }
-  });
+
+    httpsPostJson(GEMINI_HOST, GEMINI_PATH, { 'x-goog-api-key': apiKey }, payload, null, 30000, function (err, code, json) {
+      if (err) {
+        lastErr = err;
+        var em = String(err.message || '');
+        if (isAuthError(code, em)) {
+          diagnostics.lastBrain = 'Lỗi khóa API (' + modelName + '): ' + em;
+          return cb(err, null);
+        }
+        if (code === 400 && !usePlainJson && !triedGemmaPlain[modelName] && /^gemma-/i.test(modelName)) {
+          triedGemmaPlain[modelName] = true;
+          return tryModel(modelName, true);
+        }
+        if (isRateLimitOrTransient(code, em)) {
+          markCooldown(modelName, code, em);
+        }
+        idx++;
+        if (idx < candidates.length) return tryModel(candidates[idx], false);
+        diagnostics.lastBrain = 'Hết model khả dụng: ' + em;
+        return cb(err, null);
+      }
+
+      store.addQuota('gemini');
+      var txt = extractInteractionText(json);
+      if (!txt) {
+        lastErr = new Error('empty_response');
+        idx++;
+        if (idx < candidates.length) return tryModel(candidates[idx], false);
+        diagnostics.lastBrain = 'Lỗi (' + modelName + '): phản hồi rỗng';
+        return cb(lastErr, null);
+      }
+
+      var cleaned = extractJsonFromText(txt);
+      try {
+        var parsed = JSON.parse(cleaned);
+        parsed._modelUsed = modelName;
+        var tag = modelName !== primary ? ' [dự phòng]' : '';
+        diagnostics.lastBrain = 'OK (' + modelName + tag + ', ' + charMeta.shortName + ')';
+        cb(null, parsed);
+      } catch (pe) {
+        lastErr = new Error('JSON parse: ' + pe.message);
+        idx++;
+        if (idx < candidates.length) return tryModel(candidates[idx], false);
+        diagnostics.lastBrain = 'Lỗi JSON (' + modelName + '): ' + pe.message;
+        cb(lastErr, null);
+      }
+    });
+  }
+
+  tryModel(candidates[0], false);
 }
 
 function askButler(params, cb) {
@@ -714,57 +1028,69 @@ function askButler(params, cb) {
 
 function synthesizeSpeech(text, style, settings, cb) {
   var clean = cleanTextForSpeech(text).slice(0, 2600);
-  if (!clean) return cb(null, { audioFile: '', cached: false });
+  if (!clean) return cb(null, { audioFile: '', cached: false, engine: '', fallback: false });
 
   var ch = getCharacter(settings && settings.agentCharacter);
   var voice = (settings && settings.ttsVoice) ? settings.ttsVoice : 'Sulafat';
   var sty = ch.voiceStyle;
-  var filename = store.getAudioFilename(clean, voice, sty);
+  var primaryTts = (settings && settings.ttsModel) ? settings.ttsModel : 'gemini-3.8-flash-lite-tts';
+  var allowFallback = (!settings || settings.autoFallbackModels !== false);
+  var ordered = allowFallback ? buildFallbackOrder(primaryTts, TTS_FALLBACK_ORDER) : [primaryTts];
+  var wavFilename = store.getAudioFilename(clean, voice, sty, 'wav');
 
-  if (store.hasCachedAudio(filename)) {
+  // 1. Reuse cached Gemini WAV if available
+  if (store.hasCachedAudio(wavFilename)) {
     store.addQuota('wavCacheHits');
-    diagnostics.lastTts = 'Cache (' + voice + ')';
-    return cb(null, { audioFile: filename, cached: true });
+    diagnostics.lastTts = 'Cache WAV (' + voice + ')';
+    return cb(null, { audioFile: wavFilename, cached: true, engine: 'cache_wav', fallback: false });
+  }
+
+  function tryFreeFallback(prevErr) {
+    if (!allowFallback) {
+      var eMsg = prevErr ? String(prevErr.message || prevErr) : 'tts_unavailable';
+      diagnostics.lastTts = 'Lỗi: ' + eMsg;
+      return cb(prevErr || new Error(eMsg), { audioFile: '', cached: false, engine: '', fallback: false });
+    }
+    var mp3Filename = store.getAudioFilename(clean, 'gtts_free', 'vi', 'mp3');
+    if (store.hasCachedAudio(mp3Filename)) {
+      store.addQuota('wavCacheHits');
+      diagnostics.lastTts = 'Cache MP3 (gtts_free — giọng miễn phí)';
+      return cb(null, { audioFile: mp3Filename, cached: true, engine: 'gtts_free', fallback: true });
+    }
+    synthesizeFreeGtts(clean, function (gErr, mp3Buf) {
+      if (gErr || !mp3Buf) {
+        var ge = gErr ? gErr.message : 'gtts_free fail';
+        diagnostics.lastTts = 'Lỗi TTS + dự phòng: ' + ge;
+        return cb(gErr || prevErr || new Error(ge), { audioFile: '', cached: false, engine: '', fallback: true });
+      }
+      if (!store.saveAudioFile(mp3Filename, mp3Buf)) {
+        diagnostics.lastTts = 'Lỗi lưu cache MP3 dự phòng';
+        return cb(new Error('Không lưu được file MP3 cache'), { audioFile: '', cached: false, engine: '', fallback: true });
+      }
+      store.addQuota('freeTtsHits');
+      diagnostics.lastTts = 'OK (gtts_free ' + Math.round(mp3Buf.length / 1024) + 'KB — giọng miễn phí)';
+      return cb(null, { audioFile: mp3Filename, cached: false, engine: 'gtts_free', fallback: true });
+    });
   }
 
   var apiKey = settings && settings.geminiApiKey ? settings.geminiApiKey : '';
   if (!apiKey || !store.canUseQuota('tts')) {
     var skipReason = !apiKey ? 'no_key' : 'quota_tts';
-    diagnostics.lastTts = !apiKey ? 'Chưa nhập Gemini API Key' : 'Đã chạm trần TTS/ngày';
-    return cb(new Error(skipReason), { audioFile: '', cached: false, skipped: skipReason });
+    return tryFreeFallback(new Error(skipReason));
   }
 
-  var ttsModel = settings.ttsModel || 'gemini-3.8-flash-lite-tts';
-  var annotatedPayload = {
-    model: ttsModel,
-    store: false,
-    input: [{
-      type: 'user_input',
-      content: [{
-        type: 'text',
-        text: clean,
-        annotations: [{
-          type: 'speech_metadata',
-          style: sty
-        }]
-      }]
-    }],
-    response_format: { type: 'audio' },
-    generation_config: {
-      speech_config: [{ voice: voice }]
-    }
-  };
-  var plainPayload = {
-    model: ttsModel,
-    store: false,
-    input: clean,
-    response_format: { type: 'audio' },
-    generation_config: {
-      speech_config: [{ voice: voice }]
-    }
-  };
+  var candidates = [];
+  for (var ci = 0; ci < ordered.length; ci++) {
+    if (!isCooledDown(ordered[ci])) candidates.push(ordered[ci]);
+  }
+  if (!candidates.length) {
+    return tryFreeFallback(new Error('Tất cả Gemini TTS đang tạm nghỉ (cooldown)'));
+  }
 
-  function handleTtsResponse(err, json) {
+  var idx = 0;
+  var lastErr = null;
+
+  function handleTtsResponse(err, json, ttsModel) {
     if (err) return err;
     var b64 = extractInteractionAudioBase64(json);
     if (!b64) return new Error('TTS không trả dữ liệu âm thanh');
@@ -773,34 +1099,82 @@ function synthesizeSpeech(text, style, settings, cb) {
     if (!wavBuf || wavBuf.length < 200) {
       return new Error('File WAV TTS quá nhỏ (' + (wavBuf ? wavBuf.length : 0) + 'B)');
     }
-    if (!store.saveAudioFile(filename, wavBuf)) {
+    if (!store.saveAudioFile(wavFilename, wavBuf)) {
       return new Error('Không lưu được file WAV cache');
     }
     store.addQuota('tts');
-    diagnostics.lastTts = 'OK (' + Math.round(wavBuf.length / 1024) + 'KB, ' + voice + ')';
+    var tag = ttsModel !== primaryTts ? ' [dự phòng]' : '';
+    diagnostics.lastTts = 'OK (' + ttsModel + tag + ', ' + Math.round(wavBuf.length / 1024) + 'KB, ' + voice + ')';
     return null;
   }
 
-  httpsPostJson(GEMINI_HOST, GEMINI_PATH, { 'x-goog-api-key': apiKey }, annotatedPayload, null, 60000, function (err, code, json) {
-    var firstErr = handleTtsResponse(err, json);
-    if (!firstErr) {
-      return cb(null, { audioFile: filename, cached: false });
-    }
-    var shouldRetryPlain = (!err || code === 400 || String(firstErr.message || '').indexOf('âm thanh') !== -1);
-    if (!shouldRetryPlain) {
-      diagnostics.lastTts = 'Lỗi: ' + firstErr.message;
-      return cb(firstErr, { audioFile: '', cached: false });
-    }
-    httpsPostJson(GEMINI_HOST, GEMINI_PATH, { 'x-goog-api-key': apiKey }, plainPayload, null, 60000, function (err2, code2, json2) {
-      var secondErr = handleTtsResponse(err2, json2);
-      if (!secondErr) {
-        diagnostics.lastTts = diagnostics.lastTts + ' [plain]';
-        return cb(null, { audioFile: filename, cached: false });
+  function tryTtsModel(ttsModel) {
+    var annotatedPayload = {
+      model: ttsModel,
+      store: false,
+      input: [{
+        type: 'user_input',
+        content: [{
+          type: 'text',
+          text: clean,
+          annotations: [{
+            type: 'speech_metadata',
+            style: sty
+          }]
+        }]
+      }],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [{ voice: voice }]
       }
-      diagnostics.lastTts = 'Lỗi: ' + secondErr.message;
-      cb(secondErr, { audioFile: '', cached: false });
+    };
+    var plainPayload = {
+      model: ttsModel,
+      store: false,
+      input: clean,
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [{ voice: voice }]
+      }
+    };
+
+    function advanceOrFallback(errObj, httpCode) {
+      lastErr = errObj;
+      var em = String((errObj && errObj.message) || '');
+      if (isAuthError(httpCode, em)) {
+        return tryFreeFallback(errObj);
+      }
+      if (isRateLimitOrTransient(httpCode, em)) {
+        markCooldown(ttsModel, httpCode, em);
+      }
+      idx++;
+      if (idx < candidates.length) {
+        return tryTtsModel(candidates[idx]);
+      }
+      return tryFreeFallback(errObj);
+    }
+
+    httpsPostJson(GEMINI_HOST, GEMINI_PATH, { 'x-goog-api-key': apiKey }, annotatedPayload, null, 60000, function (err, code, json) {
+      var firstErr = handleTtsResponse(err, json, ttsModel);
+      if (!firstErr) {
+        return cb(null, { audioFile: wavFilename, cached: false, engine: ttsModel, fallback: ttsModel !== primaryTts });
+      }
+      var shouldRetryPlain = (!err || code === 400 || String(firstErr.message || '').indexOf('âm thanh') !== -1);
+      if (!shouldRetryPlain) {
+        return advanceOrFallback(firstErr, code);
+      }
+      httpsPostJson(GEMINI_HOST, GEMINI_PATH, { 'x-goog-api-key': apiKey }, plainPayload, null, 60000, function (err2, code2, json2) {
+        var secondErr = handleTtsResponse(err2, json2, ttsModel);
+        if (!secondErr) {
+          diagnostics.lastTts = diagnostics.lastTts + ' [plain]';
+          return cb(null, { audioFile: wavFilename, cached: false, engine: ttsModel, fallback: ttsModel !== primaryTts });
+        }
+        return advanceOrFallback(secondErr, code2);
+      });
     });
-  });
+  }
+
+  tryTtsModel(candidates[0]);
 }
 
 function testConnectivity(settings, cb) {
@@ -872,9 +1246,18 @@ function testConnectivity(settings, cb) {
 
 module.exports = {
   CHARACTERS: CHARACTERS,
+  BRAIN_FALLBACK_ORDER: BRAIN_FALLBACK_ORDER,
+  TTS_FALLBACK_ORDER: TTS_FALLBACK_ORDER,
   getCharacter: getCharacter,
   getDiagnostics: getDiagnostics,
   cleanTextForSpeech: cleanTextForSpeech,
+  parseRetryMs: parseRetryMs,
+  buildFallbackOrder: buildFallbackOrder,
+  splitTextForGtts: splitTextForGtts,
+  markCooldown: markCooldown,
+  isCooledDown: isCooledDown,
+  resetCooldowns: resetCooldowns,
+  synthesizeFreeGtts: synthesizeFreeGtts,
   askButler: askButler,
   synthesizeSpeech: synthesizeSpeech,
   buildSpokenTextWithChoices: buildSpokenTextWithChoices,

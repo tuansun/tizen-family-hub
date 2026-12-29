@@ -30,7 +30,7 @@ var startedByBoot = false;
 var setupHtmlCache = '';
 var latestContext = {};
 var ecoMode = false;
-var versionInfo = { version: '2.2.1', releaseDate: '2026-12-29', codename: 'Sửa Đổi Nhân Vật & Ổn Định Giọng Nói TV', changelog: [] };
+var versionInfo = { version: '2.3.0', releaseDate: '2026-12-30', codename: 'Quay Vòng Model Thông Minh & Giọng Đọc Miễn Phí', changelog: [] };
 var lastTvAudio = { at: '', ok: true, engine: '', error: '' };
 
 function generateGentleChimeWav() {
@@ -215,7 +215,10 @@ function deliverButlerSpeak(mode, title, promptText, fixedSpeech, timerMin, allo
     var spokenText = ai.buildSpokenTextWithChoices(reply, settings);
     ai.synthesizeSpeech(spokenText, reply.style, settings, function (tErr, ttsRes) {
       var ttsError = tErr ? String(tErr.message || tErr) : '';
+      var ttsEngine = (ttsRes && ttsRes.engine) ? String(ttsRes.engine) : '';
+      var ttsFallback = !!(ttsRes && ttsRes.fallback);
       if (ttsError) addLog('TTS err: ' + ttsError);
+      else if (ttsFallback && ttsEngine) addLog('TTS fallback -> ' + ttsEngine);
       var audioUrl = (!tErr && ttsRes && ttsRes.audioFile) ? ('http://127.0.0.1:' + PORT + '/api/audio/' + ttsRes.audioFile) : '';
       var ev = {
         type: 'butler_speak',
@@ -225,6 +228,9 @@ function deliverButlerSpeak(mode, title, promptText, fixedSpeech, timerMin, allo
         storyTitle: reply.story_title || '',
         audioUrl: audioUrl,
         ttsError: ttsError,
+        ttsEngine: ttsEngine,
+        ttsFallback: ttsFallback,
+        brainModel: reply._modelUsed || '',
         cachedAudio: !!(ttsRes && ttsRes.cached),
         action: reply.action || 'none',
         timerMin: timerMin || 0,
@@ -442,7 +448,8 @@ function handleRequest(req, res) {
     var fn = pathname.slice('/api/audio/'.length);
     var ap = store.getAudioPath(fn);
     if (!ap || !fs.existsSync(ap)) return sendJson(res, 404, { ok: false, error: 'Audio not found' });
-    return serveFileWithRange(req, res, ap, 'audio/wav');
+    var aMime = /\.mp3$/i.test(fn) ? 'audio/mpeg' : 'audio/wav';
+    return serveFileWithRange(req, res, ap, aMime);
   }
 
   if (method === 'GET' && pathname.indexOf('/api/uploads/') === 0) {
@@ -542,13 +549,19 @@ function handleRequest(req, res) {
           var spokenText = ai.buildSpokenTextWithChoices(reply, settings);
           ai.synthesizeSpeech(spokenText, reply.style, settings, function (tErr, ttsRes) {
             var ttsError = tErr ? String(tErr.message || tErr) : '';
+            var ttsEngine = (ttsRes && ttsRes.engine) ? String(ttsRes.engine) : '';
+            var ttsFallback = !!(ttsRes && ttsRes.fallback);
             if (ttsError) addLog('TTS err: ' + ttsError);
+            else if (ttsFallback && ttsEngine) addLog('TTS fallback -> ' + ttsEngine);
             var audioUrl = (!tErr && ttsRes && ttsRes.audioFile) ? ('http://127.0.0.1:' + PORT + '/api/audio/' + ttsRes.audioFile) : '';
             return sendJson(res, 200, {
               ok: true,
               reply: reply,
               audioUrl: audioUrl,
               ttsError: ttsError,
+              ttsEngine: ttsEngine,
+              ttsFallback: ttsFallback,
+              brainModel: (reply && reply._modelUsed) || '',
               cachedAudio: !!(ttsRes && ttsRes.cached),
               quota: store.getState().quota
             });
@@ -593,6 +606,10 @@ function handleRequest(req, res) {
 
       if (pathname === '/api/phone/settings') {
         store.updateSettings(body);
+        if (typeof body.geminiApiKey === 'string' && body.geminiApiKey.trim().length > 5) {
+          ai.resetCooldowns();
+          addLog('API key updated -> cooldowns reset');
+        }
         var s = store.getState().settings;
         watcher.configure({
           launcherEnabled: !!s.launcherEnabled,
@@ -619,6 +636,11 @@ function handleRequest(req, res) {
         var cmd = body.cmd;
         var stSet = store.getState().settings;
         var ag = ai.getCharacter(stSet.agentCharacter);
+        if (cmd === 'reset_cooldowns') {
+          ai.resetCooldowns();
+          addLog('model cooldowns reset by phone');
+          return sendJson(res, 200, { ok: true, message: 'Đã đặt lại bộ xoay vòng model!' });
+        }
         if (cmd === 'test_voice') {
           var childNm = stSet.childName || 'Lavi';
           deliverButlerSpeak(

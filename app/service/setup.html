@@ -64,7 +64,7 @@
 <body>
   <div class="top">
     <div>
-      <h1>Trạm Gia Đình v2.2.1</h1>
+      <h1>Trạm Gia Đình v2.3.0</h1>
       <small id="topCharLabel">Bác Thỏ Quản Gia • Điều khiển từ điện thoại</small>
     </div>
     <button class="sec" onclick="loadState()">Làm mới</button>
@@ -233,25 +233,34 @@
       <input id="gemKey" type="password" placeholder="Nhập AIza... (để trống để giữ key cũ)">
       <div class="row2">
         <div>
-          <label>Model suy nghĩ</label>
+          <label>Model suy nghĩ chính</label>
           <select id="gemModel">
             <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Tiết kiệm)</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash (Kể chuyện hay, vẫn có Free Tier)</option>
+            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Siêu nhẹ)</option>
+            <option value="gemini-3.6-flash">gemini-3.6-flash (Cân bằng)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Kể chuyện hay)</option>
             <option value="gemini-helium">gemini-helium (Nhanh, thông minh)</option>
+            <option value="gemma-4-31b-it">gemma-4-31b-it (Gemma 4 dự phòng)</option>
           </select>
         </div>
         <div>
-          <label>Giọng đọc TTS</label>
-          <select id="ttsVoice">
-            <option value="Sulafat">Sulafat (Ấm áp)</option>
-            <option value="Puck">Puck (Vui tươi)</option>
-            <option value="Aoede">Aoede (Nhẹ nhàng)</option>
-            <option value="Kore">Kore (Rõ ràng)</option>
-            <option value="Achird">Achird (Thân thiện)</option>
-            <option value="Leda">Leda (Trẻ trung)</option>
+          <label>Model giọng đọc TTS</label>
+          <select id="ttsModel">
+            <option value="gemini-3.8-flash-lite-tts">3.8 Flash-Lite TTS (Nhanh)</option>
+            <option value="gemini-3.8-flash-tts">3.8 Flash TTS (Biểu cảm)</option>
           </select>
         </div>
       </div>
+      <label>Giọng đọc Gemini TTS</label>
+      <select id="ttsVoice">
+        <option value="Sulafat">Sulafat (Ấm áp)</option>
+        <option value="Puck">Puck (Vui tươi)</option>
+        <option value="Aoede">Aoede (Nhẹ nhàng)</option>
+        <option value="Kore">Kore (Rõ ràng)</option>
+        <option value="Achird">Achird (Thân thiện)</option>
+        <option value="Leda">Leda (Trẻ trung)</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="chkAutoFallback" checked> Tự động quay vòng model thấp hơn &amp; giọng đọc miễn phí khi hết giới hạn API</label>
       <label class="chk"><input type="checkbox" id="chkReadChoices" checked> <span id="lblReadChoices">Bác Thỏ tự đọc to 2 lựa chọn Trái / Phải cho bé Lavi</span></label>
       <label>Tavily API Key <span id="tavMask" class="pill"></span></label>
       <input id="tavKey" type="password" placeholder="Nhập tvly-... (để trống để giữ key cũ)">
@@ -292,7 +301,10 @@
     </div>
 
     <div class="card">
-      <h2>Chẩn đoán giọng nói &amp; TV</h2>
+      <h2 style="display:flex;justify-content:space-between;align-items:center">
+        <span>Chẩn đoán giọng nói &amp; TV</span>
+        <button type="button" class="sec" style="padding:4px 8px;font-size:11px" onclick="cmd('reset_cooldowns', {})">Đặt lại xoay vòng</button>
+      </h2>
       <div id="diagBox" class="hint" style="white-space:pre-wrap;line-height:1.45">Chưa có dữ liệu chẩn đoán.</div>
     </div>
 
@@ -303,7 +315,7 @@
         <button class="sec" onclick="document.getElementById('restoreFile').click()">Khôi phục từ file</button>
       </div>
       <input id="restoreFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(this)">
-      <div class="hint" id="verInfo">Trạm Gia Đình v2.2.1 — Sửa Đổi Nhân Vật &amp; Ổn Định Giọng Nói TV</div>
+      <div class="hint" id="verInfo">Trạm Gia Đình v2.3.0 — Quay Vòng Model Thông Minh &amp; Giọng Đọc Miễn Phí</div>
     </div>
   </div>
 
@@ -474,7 +486,9 @@
       document.getElementById('locLon').value = (s.location && s.location.lon) || 103.9188;
       document.getElementById('ytLimit').value = s.youtubeLimitMinutes || 0;
       document.getElementById('gemModel').value = s.geminiModel || 'gemini-3.5-flash-lite';
+      document.getElementById('ttsModel').value = s.ttsModel || 'gemini-3.8-flash-lite-tts';
       document.getElementById('ttsVoice').value = s.ttsVoice || 'Sulafat';
+      document.getElementById('chkAutoFallback').checked = (s.autoFallbackModels !== false);
       document.getElementById('chkReadChoices').checked = (s.readChoicesAloud !== false);
       document.getElementById('capGem').value = caps.gemini;
       document.getElementById('capTts').value = caps.tts;
@@ -493,15 +507,26 @@
         bar('Gemini suy nghĩ', q.gemini || 0, caps.gemini) +
         bar('Gemini TTS giọng nói', q.tts || 0, caps.tts) +
         bar('Tavily tra cứu web', q.tavily || 0, caps.tavily) +
-        '<div class="hint">Tiết kiệm nhờ cache hôm nay: <b>' + (q.wavCacheHits || 0) + '</b> lượt WAV • <b>' + (q.tavilyCacheHits || 0) + '</b> lượt Tavily.</div>';
+        '<div class="hint">Tiết kiệm hôm nay: <b>' + (q.wavCacheHits || 0) + '</b> cache WAV/MP3 • <b>' + (q.freeTtsHits || 0) + '</b> giọng miễn phí • <b>' + (q.tavilyCacheHits || 0) + '</b> cache Tavily.</div>';
 
       // Diagnostics box
       var diag = res.diagnostics || {};
       var dai = diag.ai || {};
       var dtv = diag.tvAudio || {};
+      var cd = dai.cooldowns || {};
+      var cdKeys = Object.keys(cd);
+      var cdStr = 'không có model nào tạm nghỉ';
+      if (cdKeys.length) {
+        var cdArr = [];
+        for (var cdi = 0; cdi < cdKeys.length; cdi++) {
+          cdArr.push(cdKeys[cdi] + ' (' + cd[cdKeys[cdi]] + ')');
+        }
+        cdStr = cdArr.join(', ');
+      }
       var dLines = [
         '• Gemini suy nghĩ gần nhất: ' + (dai.lastBrain || 'chưa gọi'),
         '• Gemini TTS gần nhất: ' + (dai.lastTts || 'chưa gọi'),
+        '• Model đang tạm nghỉ (Cooldown): ' + cdStr,
         '• Loa TV gần nhất: ' + (dtv.engine ? ((dtv.ok ? 'OK' : 'LỖI') + ' [' + dtv.engine + ']' + (dtv.error ? ' — ' + dtv.error : '')) : 'chưa phát')
       ];
       if (diag.logs && diag.logs.length) {
@@ -720,7 +745,9 @@
     function saveAiSettings() {
       var body = {
         geminiModel: document.getElementById('gemModel').value,
+        ttsModel: document.getElementById('ttsModel').value,
         ttsVoice: document.getElementById('ttsVoice').value,
+        autoFallbackModels: document.getElementById('chkAutoFallback').checked,
         agentCharacter: selectedChar,
         readChoicesAloud: document.getElementById('chkReadChoices').checked,
         butlerPersona: document.getElementById('persona').value.trim(),

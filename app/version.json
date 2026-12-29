@@ -1,11 +1,11 @@
 {
-  "version": "2.2.1",
-  "releaseDate": "2026-12-29",
-  "codename": "Sửa Đổi Nhân Vật & Ổn Định Giọng Nói TV",
+  "version": "2.3.0",
+  "releaseDate": "2026-12-30",
+  "codename": "Quay Vòng Model Thông Minh & Giọng Đọc Miễn Phí",
   "changelog": [
-    "Tự động lưu & đồng bộ tính cách, tên gọi và xưng hô ngay khi chọn nhân vật (Bác Thỏ / Cô Cú Mèo / Robot Bông); tự di trú tính cách cũ từ v2.0.0.",
-    "Loại bỏ thẻ <short pause bị lỗi cú pháp khi gọi Gemini TTS, sửa header RIFF/data WAV và bổ sung fallback tự động không kèm speech_metadata.",
-    "Chuyển chuông báo êm dịu sang WAV 44.1kHz phát tuần tự trên <audio> (loại bỏ xung đột AudioContext), chống gọi trùng AVPlay và thêm watchdog 2.5s.",
-    "Thêm nút Thử giọng trên TV, kiểm tra kết nối TTS và bảng chẩn đoán giọng nói trực tiếp trong Tab 4 (AI & Quota)."
+    "Tự động quay vòng 7 model suy nghĩ Free Tier (Gemini Helium → 3.8 Flash → 3.6 Flash → 3.5 Flash-Lite → 3.1 Flash-Lite → Gemma 4 31B/26B) khi hết giới hạn RPM/RPD.",
+    "Tự động xoay vòng 2 model giọng đọc Gemini TTS (3.8 Flash-Lite TTS ↔ 3.8 Flash TTS) tách biệt hạn mức ngày, kèm giọng dự phòng tiếng Việt miễn phí không giới hạn (gtts_free) và cache MP3.",
+    "Bộ theo dõi Cooldown thông minh đọc đúng thời gian chờ từ thông báo lỗi Google để bỏ qua model hết hạn mức ngay lập tức.",
+    "Thêm chọn model TTS, công tắc bật/tắt tự quay vòng, nút Đặt lại xoay vòng và hiển thị trạng thái Cooldown + lượt giọng miễn phí trong Tab 4 (AI & Quota)."
   ]
 }

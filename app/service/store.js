@@ -106,6 +106,7 @@ function getDefaultStore() {
         tavily: 15
       },
       agentCharacter: 'rabbit',
+      autoFallbackModels: true,
       readChoicesAloud: true,
       butlerPersona: 'Bác Thỏ Quản Gia ấm áp, hóm hỉnh, thông thái; xưng Bác Thỏ, gọi bé Lavi, Mẹ và Bố; nói tự nhiên, vui tươi.'
     },
@@ -196,10 +197,11 @@ function getDefaultStore() {
       tts: 0,
       tavily: 0,
       wavCacheHits: 0,
+      freeTtsHits: 0,
       tavilyCacheHits: 0
     },
     recentChats: [],
-    lastSeenVersion: '2.2.1'
+    lastSeenVersion: '2.3.0'
   };
 }
 
@@ -339,6 +341,7 @@ function ensureQuotaDate() {
       tts: 0,
       tavily: 0,
       wavCacheHits: 0,
+      freeTtsHits: 0,
       tavilyCacheHits: 0
     };
     save();
@@ -373,7 +376,8 @@ function updateSettings(patch) {
   var simpleFields = [
     'familyName', 'childName', 'launcherEnabled', 'closeHiddenAppMin',
     'wallpaperMode', 'wallpaperIntervalMin', 'ecoEnabled', 'ecoStart', 'ecoEnd',
-    'youtubeLimitMinutes', 'geminiModel', 'ttsModel', 'ttsVoice', 'agentCharacter', 'readChoicesAloud', 'butlerPersona'
+    'youtubeLimitMinutes', 'geminiModel', 'ttsModel', 'ttsVoice', 'agentCharacter',
+    'autoFallbackModels', 'readChoicesAloud', 'butlerPersona'
   ];
   for (var i = 0; i < simpleFields.length; i++) {
     var k = simpleFields[i];
@@ -579,15 +583,16 @@ function getPhotoPath(filename) {
   return fs.existsSync(p) ? p : null;
 }
 
-function getAudioFilename(text, voice, style) {
+function getAudioFilename(text, voice, style, ext) {
   var h = crypto.createHash('md5');
+  var e = (ext === 'mp3') ? 'mp3' : 'wav';
   h.update('v23|' + String(voice || '') + '|' + String(style || '') + '|' + String(text || ''));
-  return h.digest('hex') + '.wav';
+  return h.digest('hex') + '.' + e;
 }
 
 function getAudioPath(filename) {
   var safe = path.basename(String(filename || ''));
-  if (!safe || !/^[a-f0-9]+\.wav$/i.test(safe)) return null;
+  if (!safe || !/^[a-f0-9]+\.(wav|mp3)$/i.test(safe)) return null;
   return path.join(audioDir, safe);
 }
 
@@ -603,6 +608,12 @@ function hasCachedAudio(filename) {
     var n = fs.readSync(fd, hdr, 0, 4, 0);
     fs.closeSync(fd);
     fd = -1;
+    if (n < 3) return false;
+    if (/\.mp3$/i.test(p)) {
+      var isId3 = (hdr[0] === 0x49 && hdr[1] === 0x44 && hdr[2] === 0x33);
+      var isSync = (hdr[0] === 0xFF && (hdr[1] & 0xE0) === 0xE0);
+      return isId3 || isSync;
+    }
     return n === 4 && hdr.toString('ascii', 0, 4) === 'RIFF';
   } catch (e) {
     if (fd >= 0) { try { fs.closeSync(fd); } catch (ec) {} }
@@ -707,7 +718,7 @@ function exportBackup() {
   delete copy.settings.tavilyApiKey;
   return {
     app: 'TramGiaDinh',
-    version: '2.2.1',
+    version: '2.3.0',
     exportedAt: new Date().toISOString(),
     data: copy
   };
