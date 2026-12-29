@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Trạm Gia Đình — Bác Thỏ Quản Gia</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f1f5f9; padding-bottom: 40px; }
+    .top { background: #1e293b; padding: 14px 16px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    .top h1 { font-size: 18px; color: #fde68a; }
+    .top small { color: #94a3b8; font-size: 12px; display: block; }
+    .pin-bar { background: #020617; padding: 14px 16px; border-bottom: 1px solid #334155; }
+    .pin-row { display: flex; gap: 8px; }
+    input, textarea, select { width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 10px; padding: 10px 12px; font-size: 15px; }
+    textarea { min-height: 76px; resize: vertical; }
+    button { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button.sec { background: #334155; }
+    button.gold { background: #d97706; }
+    button.green { background: #15803d; }
+    button.red { background: #b91c1c; }
+    button.full { width: 100%; margin-top: 8px; }
+    .tabs { display: flex; background: #1e293b; border-bottom: 1px solid #334155; overflow-x: auto; }
+    .tab { flex: 1; text-align: center; padding: 11px 6px; font-size: 13px; font-weight: 600; color: #94a3b8; border-bottom: 3px solid transparent; white-space: nowrap; }
+    .tab.active { color: #fde68a; border-bottom-color: #facc15; }
+    .panel { display: none; padding: 14px; }
+    .panel.active { display: block; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .card h2 { font-size: 15px; color: #93c5fd; margin-bottom: 10px; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin: 10px 0 4px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: #e2e8f0; }
+    .chk input { width: auto; }
+    .item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+    .item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .pill { display: inline-block; background: #334155; color: #fde68a; font-size: 11px; padding: 2px 7px; border-radius: 6px; margin-left: 4px; }
+    .chat-box { max-height: 220px; overflow-y: auto; }
+    .chat-msg { padding: 7px 10px; border-radius: 10px; margin-bottom: 6px; font-size: 13px; }
+    .chat-msg.user { background: #1d4ed8; margin-left: 20px; }
+    .chat-msg.assistant { background: #0f172a; border: 1px solid #334155; margin-right: 12px; }
+    .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .photo { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid #334155; }
+    .photo img { width: 100%; height: 68px; object-fit: cover; display: block; }
+    .photo button { position: absolute; top: 3px; right: 3px; padding: 2px 6px; font-size: 11px; background: rgba(185,28,28,0.9); }
+    .bar-wrap { background: #0f172a; border-radius: 8px; height: 10px; overflow: hidden; margin: 4px 0 8px; }
+    .bar-fill { background: #38bdf8; height: 10px; }
+    .bar-fill.warn { background: #f59e0b; }
+    .char-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 6px; }
+    .char-card { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 10px 6px; text-align: center; cursor: pointer; }
+    .char-card.active { border-color: #facc15; background: #172554; }
+    .char-card .em { font-size: 26px; display: block; margin-bottom: 4px; }
+    .char-card .nm { font-size: 12px; font-weight: 700; color: #f8fafc; display: block; }
+    .char-card .rl { font-size: 11px; color: #94a3b8; display: block; }
+    .item.editing { border-color: #facc15; background: #172554; }
+    .item.disabled { opacity: 0.55; }
+    .item-btns { display: flex; gap: 5px; }
+    .item-btns button { padding: 4px 8px; font-size: 11px; }
+    .toast { position: fixed; left: 16px; right: 16px; bottom: 16px; background: #16a34a; color: #fff; padding: 12px 14px; border-radius: 12px; font-weight: 600; text-align: center; display: none; z-index: 99; }
+    .toast.err { background: #b91c1c; }
+    .hint { font-size: 12px; color: #94a3b8; margin-top: 5px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h1>Trạm Gia Đình v2.2.1</h1>
+      <small id="topCharLabel">Bác Thỏ Quản Gia • Điều khiển từ điện thoại</small>
+    </div>
+    <button class="sec" onclick="loadState()">Làm mới</button>
+  </div>
+
+  <div class="pin-bar">
+    <div class="pin-row">
+      <input id="pinInput" placeholder="Nhập mã PIN 6 số trên TV (bấm phím ▲)" inputmode="numeric" maxlength="6">
+      <button onclick="savePin()">Kết nối</button>
+    </div>
+    <div class="hint" id="connHint">Chưa kết nối. Trên TV bấm mũi tên Lên (▲) để xem mã PIN.</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="t1" onclick="showTab('t1')" id="tabCharLabel">Bác Thỏ</div>
+    <div class="tab" data-tab="t2" onclick="showTab('t2')">Lịch &amp; Lavi</div>
+    <div class="tab" data-tab="t3" onclick="showTab('t3')">Tranh &amp; TV</div>
+    <div class="tab" data-tab="t4" onclick="showTab('t4')">AI &amp; Quota</div>
+  </div>
+
+  <!-- TAB 1: BUTLER & INTERCOM -->
+  <div class="panel active" id="t1">
+    <div class="card">
+      <h2>Nói chuyện / Nhắn lên loa TV</h2>
+      <textarea id="sayText" placeholder="Nhấn nút micro trên bàn phím điện thoại để nói hoặc gõ câu hỏi cho Bác Thỏ..."></textarea>
+      <label class="chk"><input type="checkbox" id="chkAllowSearch" checked> <span id="lblAllowSearch">Cho phép Bác Thỏ tra cứu web (Tavily) nếu cần</span></label>
+      <label class="chk"><input type="checkbox" id="chkForcePull"> Kéo TV về ngay cả khi đang mở YouTube</label>
+      <div class="row2">
+        <button class="green" id="btnAskAgent" onclick="sendSpeak('ask')">Hỏi Bác Thỏ</button>
+        <button class="gold" onclick="sendSpeak('speak')">Đọc nguyên văn</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Điều khiển nhanh</h2>
+      <div class="row2">
+        <button onclick="cmd('briefing',{mode:'morning'})">Bản tin sáng</button>
+        <button onclick="cmd('briefing',{mode:'evening'})">Dự báo tối mai</button>
+        <button class="gold" onclick="cmd('briefing',{mode:'story'})">Kể chuyện Lavi</button>
+        <button class="sec" onclick="cmd('timer',{minutes:20})">Hẹn giờ học 20p</button>
+        <button class="sec" onclick="cmd('pull_home',{})">Kéo TV về nhà</button>
+        <button class="sec" onclick="cmd('refresh_feeds',{})">Làm mới dữ liệu</button>
+        <button class="sec" onclick="cmd('eco',{enabled:true})">Ngủ đêm Eco</button>
+        <button class="sec" onclick="cmd('eco',{enabled:false})">Đánh thức tranh</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Hội thoại gần đây</h2>
+      <div class="chat-box" id="chatLog"><div class="hint">Chưa có hội thoại nào.</div></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: SCHEDULES & MEMORIALS -->
+  <div class="panel" id="t2">
+    <div class="card">
+      <h2 id="schFormTitle">Thêm lịch nhắc gia đình</h2>
+      <div class="row2">
+        <div><label>Giờ (HH:MM)</label><input id="schTime" type="time" value="19:30"></div>
+        <div><label>Người nhận</label><input id="schWho" value="Lavi"></div>
+      </div>
+      <label>Tiêu đề lịch</label><input id="schTitle" placeholder="VD: Lavi học bài tối">
+      <div class="row2">
+        <div>
+          <label>Kiểu nhắc</label>
+          <select id="schMode">
+            <option value="fixed">Đọc nguyên văn (0 token sau lần 1)</option>
+            <option value="study_remind">Nhắc học bài hóm hỉnh</option>
+            <option value="ai_morning">Bản tin sáng thông minh</option>
+            <option value="ai_evening">Dự báo &amp; mặc đồ ngày mai</option>
+            <option value="story_night">Kể chuyện trước khi ngủ</option>
+          </select>
+        </div>
+        <div>
+          <label>Hẹn giờ kèm theo (phút, 0=tắt)</label>
+          <input id="schTimerMin" type="number" min="0" max="120" value="0">
+        </div>
+      </div>
+      <label>Nội dung nhắc (dùng khi chọn đọc nguyên văn)</label><input id="schText" placeholder="VD: Lavi ơi đến giờ học bài rồi!">
+      <label class="chk"><input type="checkbox" id="schHardBreak"> Kéo thoát YouTube nếu đang xem</label>
+      <div class="row2">
+        <button class="green" id="btnSaveSch" onclick="submitSchedule()">+ Thêm lịch nhắc</button>
+        <button class="sec" id="btnCancelSch" style="display:none" onclick="cancelEditSchedule()">Hủy sửa</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Danh sách lịch đang lưu</h2>
+      <div id="schList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Giới hạn YouTube cho bé Lavi</h2>
+      <label>Số phút tối đa mỗi lần xem (0 = không giới hạn)</label>
+      <input id="ytLimit" type="number" min="0" max="180" value="20">
+      <button class="full" onclick="saveYtLimit()">Lưu giới hạn YouTube</button>
+    </div>
+
+    <div class="card">
+      <h2>Ngày giỗ &amp; Kỷ niệm (Âm / Dương)</h2>
+      <label>Tên sự kiện</label><input id="memTitle" placeholder="VD: Sinh nhật bé Lavi / Giỗ Ông">
+      <div class="row3">
+        <div><label>Ngày</label><input id="memDay" type="number" min="1" max="31" value="1"></div>
+        <div><label>Tháng</label><input id="memMonth" type="number" min="1" max="12" value="1"></div>
+        <div style="padding-top:26px"><label class="chk" style="margin:0"><input type="checkbox" id="memLunar"> Âm lịch</label></div>
+      </div>
+      <button class="green full" onclick="addMemorial()">+ Thêm ngày kỷ niệm</button>
+      <div id="memList" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: WALLPAPERS & LAUNCHER -->
+  <div class="panel" id="t3">
+    <div class="card">
+      <h2>Khung tranh &amp; Ảnh gia đình</h2>
+      <label>Nguồn ảnh nền</label>
+      <select id="wallMode">
+        <option value="mix">Kết hợp Bing phong cảnh + Ảnh gia đình</option>
+        <option value="bing">Chỉ phong cảnh Bing mỗi ngày</option>
+        <option value="family">Chỉ Ảnh gia đình đã gửi</option>
+        <option value="dark">Nền tối dịu mắt</option>
+      </select>
+      <label>Đổi ảnh mỗi (phút)</label>
+      <input id="wallInt" type="number" min="1" max="180" value="15">
+      <label>Tải ảnh gia đình từ điện thoại (chọn nhiều ảnh cùng lúc, tự nén Full HD, tối đa 50 ảnh)</label>
+      <input id="photoFile" type="file" accept="image/*" multiple onchange="uploadPhotos(this)">
+      <div id="uploadProgress" class="hint"></div>
+      <div class="photos" id="photoGrid"></div>
+      <button class="red full" style="margin-top:10px" onclick="clearAllPhotos()">Xóa toàn bộ ảnh gia đình</button>
+    </div>
+
+    <div class="card">
+      <h2>Chế độ Launcher chính &amp; Ngủ đêm Eco</h2>
+      <label class="chk"><input type="checkbox" id="chkLauncher"> Bật Launcher chính (tự về khi thoát app &amp; tự mở khi bật TV)</label>
+      <label>Tự đóng app chạy ẩn giải phóng RAM sau (phút, 0 = tắt)</label>
+      <input id="closeHiddenMin" type="number" min="0" max="60" value="5">
+      <label class="chk"><input type="checkbox" id="chkEco"> Bật chế độ ngủ đêm Eco (đen dịu chống lưu ảnh)</label>
+      <div class="row2">
+        <div><label>Giờ bắt đầu Eco</label><input id="ecoStart" type="time" value="22:30"></div>
+        <div><label>Giờ thức dậy</label><input id="ecoEnd" type="time" value="06:00"></div>
+      </div>
+      <div class="row2">
+        <div><label>Tên gia đình</label><input id="famName" value="Nhà mình"></div>
+        <div><label>Tên bé</label><input id="childName" value="Lavi"></div>
+      </div>
+      <label>Tỉnh / Thành phố thời tiết</label>
+      <input id="locName" value="Phường Tô Hiệu, Sơn La">
+      <div class="row2">
+        <div><label>Vĩ độ (lat)</label><input id="locLat" type="number" step="0.0001" value="21.3256"></div>
+        <div><label>Kinh độ (lon)</label><input id="locLon" type="number" step="0.0001" value="103.9188"></div>
+      </div>
+      <button class="green full" onclick="saveLauncherSettings()">Lưu cài đặt Tranh &amp; TV</button>
+    </div>
+  </div>
+
+  <!-- TAB 4: AI, TAVILY, QUOTA & BACKUP -->
+  <div class="panel" id="t4">
+    <div class="card">
+      <h2>Định mức tiết kiệm hôm nay</h2>
+      <div id="quotaBox" class="hint">Đang tải...</div>
+    </div>
+
+    <div class="card">
+      <h2>Google AI Studio &amp; Tavily API</h2>
+      <label>Gemini API Key <span id="gemMask" class="pill"></span></label>
+      <input id="gemKey" type="password" placeholder="Nhập AIza... (để trống để giữ key cũ)">
+      <div class="row2">
+        <div>
+          <label>Model suy nghĩ</label>
+          <select id="gemModel">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Tiết kiệm)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Kể chuyện hay, vẫn có Free Tier)</option>
+            <option value="gemini-helium">gemini-helium (Nhanh, thông minh)</option>
+          </select>
+        </div>
+        <div>
+          <label>Giọng đọc TTS</label>
+          <select id="ttsVoice">
+            <option value="Sulafat">Sulafat (Ấm áp)</option>
+            <option value="Puck">Puck (Vui tươi)</option>
+            <option value="Aoede">Aoede (Nhẹ nhàng)</option>
+            <option value="Kore">Kore (Rõ ràng)</option>
+            <option value="Achird">Achird (Thân thiện)</option>
+            <option value="Leda">Leda (Trẻ trung)</option>
+          </select>
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" id="chkReadChoices" checked> <span id="lblReadChoices">Bác Thỏ tự đọc to 2 lựa chọn Trái / Phải cho bé Lavi</span></label>
+      <label>Tavily API Key <span id="tavMask" class="pill"></span></label>
+      <input id="tavKey" type="password" placeholder="Nhập tvly-... (để trống để giữ key cũ)">
+      <div class="row3">
+        <div><label>Trần Gemini/ngày</label><input id="capGem" type="number" min="1" value="40"></div>
+        <div><label>Trần TTS/ngày</label><input id="capTts" type="number" min="1" value="30"></div>
+        <div><label>Trần Tavily/ngày</label><input id="capTav" type="number" min="0" value="15"></div>
+      </div>
+      <label>Chọn nhân vật trợ lý trên TV (chạm để lưu &amp; đổi ngay)</label>
+      <div class="char-grid">
+        <div class="char-card active" id="char-rabbit" onclick="pickChar('rabbit', false, true)">
+          <span class="em">🐰</span>
+          <span class="nm">Bác Thỏ</span>
+          <span class="rl">Quản gia vui tính</span>
+        </div>
+        <div class="char-card" id="char-owl" onclick="pickChar('owl', false, true)">
+          <span class="em">🦉</span>
+          <span class="nm">Cô Cú Mèo</span>
+          <span class="rl">Thông thái, dịu dàng</span>
+        </div>
+        <div class="char-card" id="char-robot" onclick="pickChar('robot', false, true)">
+          <span class="em">🤖</span>
+          <span class="nm">Robot Bông</span>
+          <span class="rl">Mê vũ trụ, tếu táo</span>
+        </div>
+      </div>
+      <label style="display:flex;justify-content:space-between;align-items:center">
+        <span>Tính cách nhân vật</span>
+        <button type="button" class="sec" style="padding:3px 8px;font-size:11px" onclick="resetCharPersona()">Đặt lại mẫu</button>
+      </label>
+      <textarea id="persona"></textarea>
+      <div class="row2">
+        <button class="green" onclick="saveAiSettings()">Lưu API &amp; Trần</button>
+        <button class="gold" onclick="testApis()">Kiểm tra kết nối</button>
+      </div>
+      <button class="full" onclick="cmd('test_voice', {})">🔊 Thử giọng trên TV</button>
+      <div id="testResult" class="hint"></div>
+    </div>
+
+    <div class="card">
+      <h2>Chẩn đoán giọng nói &amp; TV</h2>
+      <div id="diagBox" class="hint" style="white-space:pre-wrap;line-height:1.45">Chưa có dữ liệu chẩn đoán.</div>
+    </div>
+
+    <div class="card">
+      <h2>Sao lưu &amp; Khôi phục JSON</h2>
+      <div class="row2">
+        <button class="sec" onclick="exportBackup()">Tải bản sao lưu</button>
+        <button class="sec" onclick="document.getElementById('restoreFile').click()">Khôi phục từ file</button>
+      </div>
+      <input id="restoreFile" type="file" accept=".json,application/json" style="display:none" onchange="importBackup(this)">
+      <div class="hint" id="verInfo">Trạm Gia Đình v2.2.1 — Sửa Đổi Nhân Vật &amp; Ổn Định Giọng Nói TV</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var pin = localStorage.getItem('fh_v2_pin') || '';
+    var currentStore = null;
+    var editingSchIdx = -1;
+    var selectedChar = 'rabbit';
+    var CHAR_PRESETS = {
+      rabbit: {
+        full: 'Bác Thỏ Quản Gia',
+        short: 'Bác Thỏ',
+        persona: 'Bác Thỏ Quản Gia ấm áp, hóm hỉnh, thông thái; xưng Bác Thỏ, gọi bé Lavi, Mẹ và Bố; nói tự nhiên, vui tươi.'
+      },
+      owl: {
+        full: 'Cô Cú Mèo Thông Thái',
+        short: 'Cô Cú Mèo',
+        persona: 'Cô Cú Mèo Thông Thái dịu dàng, uyên bác, rất giỏi giải thích vì sao và kể chuyện khoa học thiên nhiên; xưng Cô Cú Mèo, gọi bé Lavi, Mẹ và Bố.'
+      },
+      robot: {
+        full: 'Chú Robot Bông',
+        short: 'Robot Bông',
+        persona: 'Chú Robot Bông vui nhộn, tếu táo, mê khám phá vũ trụ và khoa học vui; xưng Chú Robot Bông hoặc Robot Bông, gọi bé Lavi, Mẹ và Bố.'
+      }
+    };
+    document.getElementById('pinInput').value = pin;
+
+    function isAutoReplaceablePersona(cur) {
+      var t = String(cur || '').trim();
+      if (!t) return true;
+      if (t === CHAR_PRESETS.rabbit.persona || t === CHAR_PRESETS.owl.persona || t === CHAR_PRESETS.robot.persona) return true;
+      if (t.toLowerCase().indexOf('nói ngắn gọn') !== -1) return true;
+      if (/bác thỏ|cô cú mèo|robot bông/i.test(t)) return true;
+      return false;
+    }
+
+    function resetCharPersona() {
+      var p = CHAR_PRESETS[selectedChar] || CHAR_PRESETS.rabbit;
+      var box = document.getElementById('persona');
+      if (box) box.value = p.persona;
+      toast('Đã đặt lại tính cách mẫu cho ' + p.short);
+    }
+
+    function pickChar(id, skipPersonaReplace, autoSave) {
+      if (!CHAR_PRESETS[id]) id = 'rabbit';
+      selectedChar = id;
+      var ids = ['rabbit', 'owl', 'robot'];
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById('char-' + ids[i]);
+        if (el) el.className = 'char-card' + (ids[i] === id ? ' active' : '');
+      }
+      var p = CHAR_PRESETS[id];
+      document.title = 'Trạm Gia Đình — ' + p.full;
+      var lbl = document.getElementById('topCharLabel');
+      if (lbl) lbl.textContent = p.full + ' • Điều khiển từ điện thoại';
+      var tabLbl = document.getElementById('tabCharLabel');
+      if (tabLbl) tabLbl.textContent = p.short;
+      var sayBox = document.getElementById('sayText');
+      if (sayBox) sayBox.placeholder = 'Nhấn nút micro trên bàn phím điện thoại để nói hoặc gõ câu hỏi cho ' + p.short + '...';
+      var allowLbl = document.getElementById('lblAllowSearch');
+      if (allowLbl) allowLbl.textContent = 'Cho phép ' + p.short + ' tra cứu web (Tavily) nếu cần';
+      var readLbl = document.getElementById('lblReadChoices');
+      if (readLbl) readLbl.textContent = p.short + ' tự đọc to 2 lựa chọn Trái / Phải cho bé Lavi';
+      var askBtn = document.getElementById('btnAskAgent');
+      if (askBtn) askBtn.textContent = 'Hỏi ' + p.short;
+      var box = document.getElementById('persona');
+      if (!skipPersonaReplace && box) {
+        if (isAutoReplaceablePersona(box.value)) {
+          box.value = p.persona;
+        }
+      }
+      if (autoSave && pin) {
+        var payload = {
+          agentCharacter: id,
+          butlerPersona: box ? box.value.trim() : p.persona
+        };
+        api('POST', '/api/phone/settings', payload, function (err, r) {
+          if (!err && r && r.store && r.store.settings) {
+            if (currentStore && currentStore.settings) {
+              currentStore.settings.agentCharacter = r.store.settings.agentCharacter;
+              currentStore.settings.butlerPersona = r.store.settings.butlerPersona;
+            }
+            if (box && r.store.settings.butlerPersona) {
+              box.value = r.store.settings.butlerPersona;
+            }
+            toast('Đã đổi nhân vật trên TV sang ' + p.full + '!');
+          }
+        });
+      }
+    }
+
+    function toast(msg, isErr) {
+      var el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast' + (isErr ? ' err' : '');
+      el.style.display = 'block';
+      setTimeout(function () { el.style.display = 'none'; }, 3200);
+    }
+
+    function showTab(id) {
+      var tabs = document.querySelectorAll('.tab');
+      var panels = document.querySelectorAll('.panel');
+      for (var i = 0; i < tabs.length; i++) tabs[i].className = 'tab' + (tabs[i].getAttribute('data-tab') === id ? ' active' : '');
+      for (var j = 0; j < panels.length; j++) panels[j].className = 'panel' + (panels[j].id === id ? ' active' : '');
+    }
+
+    function api(method, url, body, cb) {
+      var x = new XMLHttpRequest();
+      x.open(method, url, true);
+      x.setRequestHeader('X-PIN', pin);
+      if (body) x.setRequestHeader('Content-Type', 'application/json');
+      x.onload = function () {
+        var json = null;
+        try { json = JSON.parse(x.responseText); } catch (e) {}
+        if (x.status === 401) {
+          document.getElementById('connHint').textContent = 'Sai mã PIN! Bấm phím ▲ trên TV để xem mã 6 số.';
+          toast('Sai mã PIN!', true);
+          return cb(new Error('401'), null);
+        }
+        if (x.status >= 400) {
+          toast((json && json.message) || 'Lỗi HTTP ' + x.status, true);
+          return cb(new Error('HTTP ' + x.status), json);
+        }
+        cb(null, json);
+      };
+      x.onerror = function () { toast('Không kết nối được TV', true); cb(new Error('network'), null); };
+      x.send(body ? JSON.stringify(body) : null);
+    }
+
+    function savePin() {
+      pin = document.getElementById('pinInput').value.trim();
+      localStorage.setItem('fh_v2_pin', pin);
+      loadState();
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function loadState() {
+      if (!pin) return;
+      api('GET', '/api/phone/state', null, function (err, res) {
+        if (err || !res || !res.store) return;
+        currentStore = res.store;
+        document.getElementById('connHint').textContent = 'Đã kết nối TV (' + res.ip + ':' + res.port + ') • Kho lưu: ' + (res.store.dataDir || 'OK');
+        renderAll(res);
+      });
+    }
+
+    function renderAll(res) {
+      var s = res.store.settings;
+      var q = res.store.quota || {};
+      var caps = s.dailyCaps || { gemini: 40, tts: 30, tavily: 15 };
+
+      document.getElementById('famName').value = s.familyName || 'Nhà mình';
+      document.getElementById('childName').value = s.childName || 'Lavi';
+      document.getElementById('wallMode').value = s.wallpaperMode || 'mix';
+      document.getElementById('wallInt').value = s.wallpaperIntervalMin || 15;
+      document.getElementById('chkLauncher').checked = !!s.launcherEnabled;
+      document.getElementById('closeHiddenMin').value = s.closeHiddenAppMin || 0;
+      document.getElementById('chkEco').checked = !!s.ecoEnabled;
+      document.getElementById('ecoStart').value = s.ecoStart || '22:30';
+      document.getElementById('ecoEnd').value = s.ecoEnd || '06:00';
+      document.getElementById('locName').value = (s.location && s.location.name) || '';
+      document.getElementById('locLat').value = (s.location && s.location.lat) || 21.3256;
+      document.getElementById('locLon').value = (s.location && s.location.lon) || 103.9188;
+      document.getElementById('ytLimit').value = s.youtubeLimitMinutes || 0;
+      document.getElementById('gemModel').value = s.geminiModel || 'gemini-3.5-flash-lite';
+      document.getElementById('ttsVoice').value = s.ttsVoice || 'Sulafat';
+      document.getElementById('chkReadChoices').checked = (s.readChoicesAloud !== false);
+      document.getElementById('capGem').value = caps.gemini;
+      document.getElementById('capTts').value = caps.tts;
+      document.getElementById('capTav').value = caps.tavily;
+      document.getElementById('persona').value = s.butlerPersona || '';
+      pickChar(s.agentCharacter || 'rabbit', true);
+      document.getElementById('gemMask').textContent = s.hasGeminiKey ? ('Đã lưu ' + s.geminiApiKeyMasked) : 'Chưa nhập';
+      document.getElementById('tavMask').textContent = s.hasTavilyKey ? ('Đã lưu ' + s.tavilyApiKeyMasked) : 'Chưa nhập';
+
+      // Quota bars
+      function bar(label, used, cap) {
+        var pct = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+        return '<div>' + label + ': <b>' + used + '/' + cap + '</b></div><div class="bar-wrap"><div class="bar-fill' + (pct >= 80 ? ' warn' : '') + '" style="width:' + pct + '%"></div></div>';
+      }
+      document.getElementById('quotaBox').innerHTML =
+        bar('Gemini suy nghĩ', q.gemini || 0, caps.gemini) +
+        bar('Gemini TTS giọng nói', q.tts || 0, caps.tts) +
+        bar('Tavily tra cứu web', q.tavily || 0, caps.tavily) +
+        '<div class="hint">Tiết kiệm nhờ cache hôm nay: <b>' + (q.wavCacheHits || 0) + '</b> lượt WAV • <b>' + (q.tavilyCacheHits || 0) + '</b> lượt Tavily.</div>';
+
+      // Diagnostics box
+      var diag = res.diagnostics || {};
+      var dai = diag.ai || {};
+      var dtv = diag.tvAudio || {};
+      var dLines = [
+        '• Gemini suy nghĩ gần nhất: ' + (dai.lastBrain || 'chưa gọi'),
+        '• Gemini TTS gần nhất: ' + (dai.lastTts || 'chưa gọi'),
+        '• Loa TV gần nhất: ' + (dtv.engine ? ((dtv.ok ? 'OK' : 'LỖI') + ' [' + dtv.engine + ']' + (dtv.error ? ' — ' + dtv.error : '')) : 'chưa phát')
+      ];
+      if (diag.logs && diag.logs.length) {
+        var tail = diag.logs.slice(-5);
+        dLines.push('• Nhật ký dịch vụ:\n  ' + tail.join('\n  '));
+      }
+      var diagEl = document.getElementById('diagBox');
+      if (diagEl) diagEl.textContent = dLines.join('\n');
+
+      // Recent chats
+      var chats = res.store.recentChats || [];
+      var chHtml = '';
+      for (var c = chats.length - 1; c >= 0; c--) {
+        chHtml += '<div class="chat-msg ' + esc(chats[c].role) + '">' + esc(chats[c].text) + '</div>';
+      }
+      document.getElementById('chatLog').innerHTML = chHtml || '<div class="hint">Chưa có hội thoại nào.</div>';
+
+      // Schedules
+      renderSchedules();
+      renderMemorials();
+
+      // Photos
+      var photos = res.store.uploadedPhotos || [];
+      var pHtml = '';
+      for (var p = 0; p < photos.length; p++) {
+        pHtml += '<div class="photo"><img src="/api/uploads/' + encodeURIComponent(photos[p]) + '"><button onclick="delPhoto(\'' + photos[p] + '\')">×</button></div>';
+      }
+      document.getElementById('photoGrid').innerHTML = pHtml || '<div class="hint">Chưa có ảnh gia đình.</div>';
+    }
+
+    function renderSchedules() {
+      var list = (currentStore && currentStore.schedules) || [];
+      var h = '';
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var cls = 'item' + (it.enabled === false ? ' disabled' : '') + (editingSchIdx === i ? ' editing' : '');
+        h += '<div class="' + cls + '"><div class="item-head"><b>' + esc(it.time) + ' — ' + esc(it.title) + '</b>' +
+          '<div class="item-btns">' +
+          '<button class="' + (it.enabled === false ? 'sec' : 'green') + '" onclick="toggleSchedule(' + i + ')">' + (it.enabled === false ? 'Bật' : 'Tắt') + '</button>' +
+          '<button class="gold" onclick="editSchedule(' + i + ')">Sửa</button>' +
+          '<button class="red" onclick="rmSchedule(' + i + ')">Xóa</button>' +
+          '</div></div>' +
+          '<div class="hint">' + esc(it.assignee) + ' <span class="pill">' + esc(it.mode) + '</span>' +
+          (it.timerMin > 0 ? '<span class="pill">⏱ ' + it.timerMin + 'p</span>' : '') +
+          (it.hardBreak ? '<span class="pill">Cắt YouTube</span>' : '') +
+          (it.enabled === false ? '<span class="pill">Đang tắt</span>' : '') + '</div>' +
+          (it.mode === 'fixed' && it.text ? '<div class="hint" style="color:#cbd5e1">“' + esc(it.text) + '”</div>' : '') +
+          '</div>';
+      }
+      document.getElementById('schList').innerHTML = h || '<div class="hint">Chưa có lịch nào.</div>';
+    }
+
+    function editSchedule(i) {
+      if (!currentStore || !currentStore.schedules || !currentStore.schedules[i]) return;
+      var it = currentStore.schedules[i];
+      editingSchIdx = i;
+      document.getElementById('schTime').value = it.time || '19:30';
+      document.getElementById('schWho').value = it.assignee || 'Cả nhà';
+      document.getElementById('schTitle').value = it.title || '';
+      document.getElementById('schMode').value = it.mode || 'fixed';
+      document.getElementById('schTimerMin').value = it.timerMin || 0;
+      document.getElementById('schText').value = it.text || '';
+      document.getElementById('schHardBreak').checked = !!it.hardBreak;
+      document.getElementById('schFormTitle').textContent = 'Đang sửa lịch: ' + it.time + ' — ' + it.title;
+      document.getElementById('btnSaveSch').textContent = 'Lưu thay đổi';
+      document.getElementById('btnCancelSch').style.display = 'block';
+      renderSchedules();
+      window.scrollTo(0, 0);
+    }
+
+    function cancelEditSchedule() {
+      editingSchIdx = -1;
+      document.getElementById('schTitle').value = '';
+      document.getElementById('schText').value = '';
+      document.getElementById('schTimerMin').value = '0';
+      document.getElementById('schHardBreak').checked = false;
+      document.getElementById('schFormTitle').textContent = 'Thêm lịch nhắc gia đình';
+      document.getElementById('btnSaveSch').textContent = '+ Thêm lịch nhắc';
+      document.getElementById('btnCancelSch').style.display = 'none';
+      renderSchedules();
+    }
+
+    function submitSchedule() {
+      if (!currentStore) return toast('Chưa kết nối TV', true);
+      var t = document.getElementById('schTime').value;
+      var title = document.getElementById('schTitle').value.trim();
+      if (!t || !title) return toast('Nhập đủ giờ và tiêu đề!', true);
+      var modeVal = document.getElementById('schMode').value;
+      var timerVal = parseInt(document.getElementById('schTimerMin').value, 10) || 0;
+      var payload = {
+        id: (editingSchIdx >= 0 && currentStore.schedules[editingSchIdx]) ? currentStore.schedules[editingSchIdx].id : ('sch_' + Date.now()),
+        time: t,
+        title: title,
+        assignee: document.getElementById('schWho').value.trim() || 'Cả nhà',
+        mode: modeVal,
+        text: document.getElementById('schText').value.trim() || title,
+        hardBreak: document.getElementById('schHardBreak').checked,
+        timerMin: timerVal > 0 ? timerVal : (modeVal === 'study_remind' ? 20 : 0),
+        enabled: (editingSchIdx >= 0 && currentStore.schedules[editingSchIdx]) ? (currentStore.schedules[editingSchIdx].enabled !== false) : true,
+        doneDate: ''
+      };
+      if (editingSchIdx >= 0 && currentStore.schedules[editingSchIdx]) {
+        currentStore.schedules[editingSchIdx] = payload;
+        cancelEditSchedule();
+      } else {
+        currentStore.schedules.push(payload);
+        document.getElementById('schTitle').value = '';
+        document.getElementById('schText').value = '';
+        document.getElementById('schTimerMin').value = '0';
+      }
+      saveSchedules();
+    }
+
+    function toggleSchedule(i) {
+      if (!currentStore || !currentStore.schedules || !currentStore.schedules[i]) return;
+      currentStore.schedules[i].enabled = (currentStore.schedules[i].enabled === false);
+      saveSchedules();
+    }
+
+    function rmSchedule(i) {
+      if (editingSchIdx === i) cancelEditSchedule();
+      else if (editingSchIdx > i) editingSchIdx--;
+      currentStore.schedules.splice(i, 1);
+      saveSchedules();
+    }
+
+    function saveSchedules() {
+      api('POST', '/api/phone/schedules', { schedules: currentStore.schedules }, function (err, r) {
+        if (!err && r) { currentStore = r.store; renderSchedules(); toast(r.message); }
+      });
+    }
+
+    function renderMemorials() {
+      var list = (currentStore && currentStore.memorials) || [];
+      var h = '';
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        h += '<div class="item"><div class="item-head"><b>' + esc(it.title) + '</b>' +
+          '<button class="red" style="padding:4px 8px;font-size:12px" onclick="rmMemorial(' + i + ')">Xóa</button></div>' +
+          '<div class="hint">' + it.day + '/' + it.month + (it.isLunar ? ' (Âm lịch)' : ' (Dương lịch)') + '</div></div>';
+      }
+      document.getElementById('memList').innerHTML = h || '<div class="hint">Chưa có ngày giỗ / sinh nhật.</div>';
+    }
+
+    function addMemorial() {
+      if (!currentStore) return toast('Chưa kết nối TV', true);
+      var title = document.getElementById('memTitle').value.trim();
+      if (!title) return toast('Nhập tên sự kiện!', true);
+      currentStore.memorials.push({
+        id: 'mem_' + Date.now(),
+        title: title,
+        day: parseInt(document.getElementById('memDay').value, 10) || 1,
+        month: parseInt(document.getElementById('memMonth').value, 10) || 1,
+        isLunar: document.getElementById('memLunar').checked
+      });
+      document.getElementById('memTitle').value = '';
+      api('POST', '/api/phone/memorials', { memorials: currentStore.memorials }, function (err, r) {
+        if (!err && r) { currentStore = r.store; renderMemorials(); toast(r.message); }
+      });
+    }
+
+    function rmMemorial(i) {
+      currentStore.memorials.splice(i, 1);
+      api('POST', '/api/phone/memorials', { memorials: currentStore.memorials }, function (err, r) {
+        if (!err && r) { currentStore = r.store; renderMemorials(); toast(r.message); }
+      });
+    }
+
+    function sendSpeak(mode) {
+      var txt = document.getElementById('sayText').value.trim();
+      if (!txt) return toast('Hãy nhập hoặc nói nội dung trước!', true);
+      cmd(mode, {
+        text: txt,
+        allowSearch: document.getElementById('chkAllowSearch').checked,
+        forcePull: document.getElementById('chkForcePull').checked
+      });
+      document.getElementById('sayText').value = '';
+    }
+
+    function cmd(name, extra) {
+      var payload = extra || {};
+      payload.cmd = name;
+      api('POST', '/api/phone/command', payload, function (err, r) {
+        if (!err && r) { toast(r.message); setTimeout(loadState, 2200); }
+      });
+    }
+
+    function saveYtLimit() {
+      api('POST', '/api/phone/settings', { youtubeLimitMinutes: parseInt(document.getElementById('ytLimit').value, 10) || 0 }, function (err, r) {
+        if (!err && r) toast(r.message);
+      });
+    }
+
+    function saveLauncherSettings() {
+      var body = {
+        familyName: document.getElementById('famName').value.trim() || 'Nhà mình',
+        childName: document.getElementById('childName').value.trim() || 'Lavi',
+        wallpaperMode: document.getElementById('wallMode').value,
+        wallpaperIntervalMin: parseInt(document.getElementById('wallInt').value, 10) || 15,
+        launcherEnabled: document.getElementById('chkLauncher').checked,
+        closeHiddenAppMin: parseInt(document.getElementById('closeHiddenMin').value, 10) || 0,
+        ecoEnabled: document.getElementById('chkEco').checked,
+        ecoStart: document.getElementById('ecoStart').value || '22:30',
+        ecoEnd: document.getElementById('ecoEnd').value || '06:00',
+        location: {
+          name: document.getElementById('locName').value.trim(),
+          lat: parseFloat(document.getElementById('locLat').value) || 21.3256,
+          lon: parseFloat(document.getElementById('locLon').value) || 103.9188
+        }
+      };
+      api('POST', '/api/phone/settings', body, function (err, r) {
+        if (!err && r) { toast(r.message); loadState(); }
+      });
+    }
+
+    function saveAiSettings() {
+      var body = {
+        geminiModel: document.getElementById('gemModel').value,
+        ttsVoice: document.getElementById('ttsVoice').value,
+        agentCharacter: selectedChar,
+        readChoicesAloud: document.getElementById('chkReadChoices').checked,
+        butlerPersona: document.getElementById('persona').value.trim(),
+        dailyCaps: {
+          gemini: parseInt(document.getElementById('capGem').value, 10) || 40,
+          tts: parseInt(document.getElementById('capTts').value, 10) || 30,
+          tavily: parseInt(document.getElementById('capTav').value, 10)
+        }
+      };
+      var gk = document.getElementById('gemKey').value.trim();
+      var tk = document.getElementById('tavKey').value.trim();
+      if (gk) body.geminiApiKey = gk;
+      if (tk) body.tavilyApiKey = tk;
+      api('POST', '/api/phone/settings', body, function (err, r) {
+        if (!err && r) {
+          document.getElementById('gemKey').value = '';
+          document.getElementById('tavKey').value = '';
+          toast(r.message);
+          loadState();
+        }
+      });
+    }
+
+    function testApis() {
+      document.getElementById('testResult').textContent = 'Đang kiểm tra Gemini, TTS & Tavily...';
+      api('POST', '/api/phone/test-api', {}, function (err, r) {
+        if (err || !r) return;
+        var res = r.result || {};
+        var gMsg = (res.gemini && res.gemini.message) || '?';
+        var tMsg = (res.tts && res.tts.message) || '?';
+        var vMsg = (res.tavily && res.tavily.message) || '?';
+        document.getElementById('testResult').textContent =
+          'Gemini: ' + gMsg + ' | TTS: ' + tMsg + ' | Tavily: ' + vMsg;
+        loadState();
+      });
+    }
+
+    function compressAndUploadOne(file, cb) {
+      var reader = new FileReader();
+      reader.onerror = function () { cb(new Error('read fail')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { cb(new Error('decode fail')); };
+        img.onload = function () {
+          var maxW = 1920, maxH = 1080;
+          var r = Math.min(1, maxW / img.width, maxH / img.height);
+          var c = document.createElement('canvas');
+          c.width = Math.round(img.width * r);
+          c.height = Math.round(img.height * r);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var dataUrl = c.toDataURL('image/jpeg', 0.84);
+          api('POST', '/api/phone/photo/upload', { dataUrl: dataUrl }, function (err) {
+            cb(err || null);
+          });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function uploadPhotos(inp) {
+      var files = inp.files;
+      if (!files || !files.length) return;
+      var prog = document.getElementById('uploadProgress');
+      var total = files.length;
+      var idx = 0;
+      var okCount = 0;
+      function next() {
+        if (idx >= total) {
+          prog.textContent = 'Hoàn tất! Đã tải lên ' + okCount + '/' + total + ' ảnh gia đình.';
+          toast('Đã tải lên ' + okCount + '/' + total + ' ảnh gia đình!', okCount === 0);
+          inp.value = '';
+          loadState();
+          return;
+        }
+        var current = files[idx];
+        prog.textContent = 'Đang nén & gửi ảnh ' + (idx + 1) + '/' + total + '...';
+        idx++;
+        compressAndUploadOne(current, function (err) {
+          if (!err) okCount++;
+          next();
+        });
+      }
+      next();
+    }
+
+    function delPhoto(fn) {
+      api('POST', '/api/phone/photo/delete', { filename: fn }, function (err) {
+        if (!err) { toast('Đã xóa ảnh'); loadState(); }
+      });
+    }
+
+    function clearAllPhotos() {
+      if (!confirm('Xóa toàn bộ ảnh gia đình đã gửi lên TV?')) return;
+      api('POST', '/api/phone/photo/clear', {}, function (err, r) {
+        if (!err && r) { toast(r.message); loadState(); }
+      });
+    }
+
+    function exportBackup() {
+      api('GET', '/api/phone/backup', null, function (err, bk) {
+        if (err || !bk) return;
+        var blob = new Blob([JSON.stringify(bk, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'TramGiaDinh_Backup_' + new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+      });
+    }
+
+    function importBackup(inp) {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var bk = JSON.parse(reader.result);
+          api('POST', '/api/phone/restore', { backup: bk, preserveKeys: true }, function (err, r) {
+            if (!err && r) { toast(r.message); loadState(); }
+          });
+        } catch (e) { toast('File JSON không hợp lệ', true); }
+        inp.value = '';
+      };
+      reader.readAsText(f);
+    }
+
+    if (pin) loadState();
+  </script>
+</body>
+</html>

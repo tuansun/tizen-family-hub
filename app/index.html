@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Trạm Gia Đình — Bác Thỏ Quản Gia</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- LAYER 1: FULL-SCREEN AMBIENT GALLERY -->
+  <div id="bg-layer-a" class="bg-layer"></div>
+  <div id="bg-layer-b" class="bg-layer"></div>
+  <div id="bg-vignette"></div>
+
+  <div id="photo-caption"></div>
+
+  <!-- Compact bottom HUD (hidden when butler or launcher drawer is open) -->
+  <div id="ambient-hud">
+    <div id="hud-left">
+      <div id="clock-row">
+        <span id="clock-time">--:--</span>
+        <span id="weather-chip">--°C</span>
+        <span id="timer-chip" class="hidden"></span>
+      </div>
+      <div id="date-line">Đang cập nhật lịch...</div>
+      <div id="market-line">Đang cập nhật giá vàng &amp; tỷ giá...</div>
+      <div id="ticker-line">Bác Thỏ Quản Gia sẵn sàng phục vụ Bố, Mẹ và bé Lavi.</div>
+    </div>
+
+    <div id="hud-right">
+      <div id="mini-rabbit-wrap">
+        <div id="mini-rabbit"></div>
+        <div id="mini-dot" class="hidden"></div>
+      </div>
+      <div id="remote-hints">
+        <span class="hint-pill"><b>OK</b> <span id="hint-ok-char">Bác Thỏ</span></span>
+        <span class="hint-pill"><b>▼</b> Ứng dụng</span>
+        <span class="hint-pill"><b>▲</b> Kết nối ĐT</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYER 2: BÁC THỎ QUẢN GIA (2 GIANT KID-FRIENDLY CHOICES + FULL STORY VIEW) -->
+  <div id="butler-overlay" class="hidden">
+    <div id="butler-stage">
+      <div id="butler-top">
+        <div id="butler-avatar-box">
+          <div id="big-rabbit"></div>
+          <div id="butler-status">Bác Thỏ đang lắng nghe</div>
+        </div>
+        <div id="butler-bubble">
+          <div id="butler-title">Bác Thỏ Quản Gia</div>
+          <div id="butler-speech">Ơi, Bác Thỏ nghe đây! Bố, Mẹ và bé Lavi muốn Bác Thỏ giúp gì nào?</div>
+          <div id="butler-meta"></div>
+        </div>
+        <div id="butler-timer-box" class="hidden">
+          <svg viewBox="0 0 120 120" width="120" height="120">
+            <circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,0.18)" stroke-width="10" fill="none"/>
+            <circle id="timer-ring" cx="60" cy="60" r="50" stroke="#facc15" stroke-width="10" fill="none" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+          </svg>
+          <div id="timer-ring-text">20:00</div>
+        </div>
+      </div>
+
+      <div id="choices-2">
+        <div class="big-choice choice-left" id="choice-left">
+          <div class="big-arrow">◀</div>
+          <div class="big-icon" id="ico-left">📖</div>
+          <div class="big-label" id="txt-left">Kể chuyện Lavi</div>
+        </div>
+        <div class="big-choice-gap"></div>
+        <div class="big-choice choice-right" id="choice-right">
+          <div class="big-icon" id="ico-right">🌤️</div>
+          <div class="big-label" id="txt-right">Tóm tắt hôm nay</div>
+          <div class="big-arrow">▶</div>
+        </div>
+      </div>
+
+      <div id="butler-bar">
+        <span class="bar-pill"><b>OK</b> Nghe lại</span>
+        <span class="bar-pill"><b>▼</b> hoặc <b>Back</b> <span id="bar-bye-char">Tạm biệt Bác Thỏ</span></span>
+        <span class="bar-pill"><b>▲</b> Mở ứng dụng TV</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYER 3: HIDDEN LAUNCHER DRAWER (VIEWPORT + TRACK FOR CLEAN SCROLLING) -->
+  <div id="launcher-drawer" class="hidden">
+    <div id="drawer-head">
+      <span>Ứng dụng &amp; Giải trí gia đình</span>
+      <span class="drawer-sub">◀ ▶ Chọn &nbsp;•&nbsp; ▲ ▼ Đổi hàng &nbsp;•&nbsp; OK Mở &nbsp;•&nbsp; Back Đóng</span>
+    </div>
+    <div class="drawer-row-label">Ứng dụng trên TV</div>
+    <div class="drawer-viewport" id="vp-apps"><div class="drawer-track" id="row-apps"></div></div>
+
+    <div class="drawer-row-label">Video YouTube chọn lọc cho Lavi <span id="yt-limit-label"></span></div>
+    <div class="drawer-viewport" id="vp-yt"><div class="drawer-track" id="row-yt"></div></div>
+
+    <div class="drawer-row-label">Nguồn vào &amp; Điều khiển nhanh</div>
+    <div class="drawer-viewport" id="vp-controls"><div class="drawer-track" id="row-controls"></div></div>
+  </div>
+
+  <!-- PHONE QR CONNECT MODAL -->
+  <div id="qr-modal" class="hidden">
+    <div id="qr-card">
+      <div id="qr-left">
+        <canvas id="qr-canvas" width="240" height="240"></canvas>
+      </div>
+      <div id="qr-right">
+        <div class="qr-title">Kết nối điện thoại quản lý</div>
+        <div class="qr-sub">Quét mã QR bằng camera điện thoại (cùng Wi-Fi) hoặc mở địa chỉ:</div>
+        <div id="qr-url">http://127.0.0.1:8855</div>
+        <div class="qr-pin-line">Mã PIN phiên này: <span id="qr-pin">------</span></div>
+        <div id="qr-quota">Quota hôm nay: đang tải...</div>
+        <div id="qr-version">Trạm Gia Đình v2.2.1 — Sửa Đổi Nhân Vật &amp; Ổn Định Giọng Nói TV</div>
+        <div class="qr-close-hint">Nhấn <b>Back</b> hoặc <b>OK</b> để đóng</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ECO NIGHT OVERLAY -->
+  <div id="eco-overlay" class="hidden">
+    <div id="eco-clock-wrap">
+      <div id="eco-clock">--:--</div>
+      <div id="eco-date">Chế độ ngủ đêm Eco</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <audio id="tts-audio" preload="none"></audio>
+
+  <script src="js/lunar.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/apps_catalog.js"></script>
+  <script src="js/feeds.js"></script>
+  <script src="js/rabbit.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
